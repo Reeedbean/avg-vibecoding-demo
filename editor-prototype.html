@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>3D AVG Vibecoding · 手机编辑器原型</title>
+<style>
+  :root{
+    --bg:#0b0d12;
+    --panel:#141823;
+    --panel-2:#1b2030;
+    --line:#262c3d;
+    --text:#e7ecf5;
+    --muted:#8892a8;
+    --accent:#7c5cff;
+    --accent-2:#36d1c4;
+    --warn:#ff7a59;
+    --ok:#5be39a;
+    --bubble:#22283a;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#05060a;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;}
+  body{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+    background:
+      radial-gradient(1200px 600px at 20% 10%, #1a1340 0%, transparent 60%),
+      radial-gradient(900px 500px at 80% 90%, #07343a 0%, transparent 60%),
+      #05060a;
+    padding:20px;
+  }
+
+  /* 手机外壳 */
+  .phone{
+    width:390px;height:844px;border-radius:48px;
+    background:#0b0d12;position:relative;
+    box-shadow: 0 30px 80px rgba(0,0,0,.6), inset 0 0 0 2px #1d2234;
+    overflow:hidden;
+  }
+  .notch{
+    position:absolute;top:10px;left:50%;transform:translateX(-50%);
+    width:120px;height:30px;background:#000;border-radius:20px;z-index:50;
+  }
+
+  /* 顶部状态栏（系统） */
+  .sys-status{
+    position:absolute;top:0;left:0;right:0;height:44px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 28px;font-size:14px;color:#fff;font-weight:600;z-index:40;
+  }
+  .sys-status .right{display:flex;gap:6px;align-items:center}
+  .sys-status .battery{width:22px;height:11px;border:1px solid #fff;border-radius:3px;position:relative}
+  .sys-status .battery::after{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:80%;background:#fff;border-radius:1px}
+
+  /* 编辑器顶栏 */
+  .topbar{
+    position:absolute;top:44px;left:0;right:0;height:48px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg);z-index:30;
+  }
+  .topbar .left,.topbar .right{display:flex;align-items:center;gap:8px}
+  .topbar .title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:4px}
+  .icon-btn{
+    width:32px;height:32px;border-radius:10px;background:var(--panel);
+    display:flex;align-items:center;justify-content:center;color:var(--text);
+    border:1px solid var(--line);font-size:14px;cursor:pointer;user-select:none;
+  }
+  .icon-btn:active{transform:scale(.95)}
+  .pub-btn{
+    height:32px;padding:0 12px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;font-size:13px;font-weight:600;border:none;cursor:pointer;
+  }
+
+  /* 3D 预览区 */
+  .preview{
+    position:absolute;top:92px;left:0;right:0;height:430px;
+    background:
+      radial-gradient(800px 200px at 50% 100%, rgba(124,92,255,.18), transparent 70%),
+      linear-gradient(180deg,#1a1f30 0%,#0d1018 100%);
+    overflow:hidden;
+  }
+  /* 假"3D"角色 */
+  .stage{position:absolute;inset:0}
+  .floor{
+    position:absolute;left:-20%;right:-20%;bottom:0;height:60px;
+    background:linear-gradient(180deg, rgba(124,92,255,.15), transparent);
+    transform:perspective(400px) rotateX(60deg);
+    transform-origin:center top;
+    border-top:1px solid rgba(124,92,255,.3);
+  }
+  .char{
+    position:absolute;left:50%;bottom:30px;transform:translateX(-50%);
+    width:140px;height:280px;
+    filter:drop-shadow(0 20px 30px rgba(124,92,255,.35));
+  }
+  .char .head{
+    position:absolute;left:50%;top:0;transform:translateX(-50%);
+    width:80px;height:90px;border-radius:46% 46% 50% 50%;
+    background:linear-gradient(180deg,#ffd9c4,#f8b89a);
+  }
+  .char .hair{
+    position:absolute;left:50%;top:-6px;transform:translateX(-50%);
+    width:96px;height:75px;border-radius:50% 50% 40% 40%;
+    background:linear-gradient(180deg,#3a2a1f,#1f1611);
+  }
+  .char .eye{position:absolute;width:8px;height:10px;border-radius:50%;background:#1d1d2c;top:46px}
+  .char .eye.l{left:30px}.char .eye.r{right:30px}
+  .char .mouth{position:absolute;left:50%;top:65px;transform:translateX(-50%);width:18px;height:6px;border-radius:0 0 12px 12px;background:#c9594d}
+  .char .body{
+    position:absolute;left:50%;top:80px;transform:translateX(-50%);
+    width:120px;height:150px;border-radius:60px 60px 30px 30px;
+    background:linear-gradient(180deg,#7c5cff,#4d36b8);
+  }
+  .char .collar{position:absolute;left:50%;top:80px;transform:translateX(-50%);width:60px;height:14px;background:#fff;border-radius:0 0 20px 20px;opacity:.9}
+  .char .arm{position:absolute;top:90px;width:24px;height:120px;background:linear-gradient(180deg,#7c5cff,#4d36b8);border-radius:14px}
+  .char .arm.l{left:6px;transform:rotate(8deg)}
+  .char .arm.r{right:6px;transform:rotate(-8deg)}
+  .char .legs{position:absolute;left:50%;top:220px;transform:translateX(-50%);width:90px;height:60px;background:#2c3247;border-radius:12px 12px 6px 6px}
+
+  /* 名字标签 */
+  .name-tag{
+    position:absolute;top:14px;left:14px;
+    padding:5px 10px;border-radius:14px;
+    background:rgba(0,0,0,.45);backdrop-filter:blur(8px);
+    font-size:12px;display:flex;align-items:center;gap:6px;
+  }
+  .name-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+
+  /* 镜头/场景指示 */
+  .scene-info{
+    position:absolute;top:14px;right:14px;display:flex;gap:6px;
+  }
+  .chip{
+    padding:5px 10px;border-radius:14px;font-size:11px;
+    background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:#dfe3f0;
+  }
+
+  /* 对白气泡 */
+  .bubble{
+    position:absolute;left:14px;right:14px;bottom:18px;
+    background:rgba(15,18,28,.78);backdrop-filter:blur(12px);
+    border:1px solid rgba(124,92,255,.35);border-radius:18px;
+    padding:12px 14px;cursor:pointer;
+  }
+  .bubble .speaker{font-size:12px;color:var(--accent-2);font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+  .bubble .text{font-size:15px;line-height:1.5}
+  .bubble .meta{display:flex;gap:6px;margin-top:8px;font-size:11px;color:var(--muted)}
+  .bubble .meta span{padding:2px 6px;background:#1f2334;border-radius:6px}
+  .bubble:active{transform:scale(.99)}
+
+  /* 试玩浮钮 */
+  .play-fab{
+    position:absolute;right:14px;bottom:240px;z-index:25;
+    width:48px;height:48px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;
+    box-shadow:0 10px 25px rgba(124,92,255,.5);cursor:pointer;
+  }
+
+  /* 时间轴 */
+  .timeline{
+    position:absolute;left:0;right:0;top:522px;height:78px;
+    background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    padding:8px 10px;overflow:hidden;
+  }
+  .timeline .label{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .timeline .label b{color:var(--text);font-weight:600}
+  .track{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+  .track::-webkit-scrollbar{display:none}
+  .node{
+    flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;
+  }
+  .node .dot{
+    width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:var(--panel-2);border:1px solid var(--line);font-size:14px;
+  }
+  .node.active .dot{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    border-color:transparent;box-shadow:0 4px 12px rgba(124,92,255,.5);
+  }
+  .node .tag{font-size:10px;color:var(--muted)}
+  .node.active .tag{color:var(--text)}
+  .node .add{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+
+  /* 工具条 */
+  .tools{
+    position:absolute;left:0;right:0;top:600px;height:64px;
+    display:flex;align-items:center;justify-content:space-around;
+    background:var(--bg);border-bottom:1px solid var(--line);
+  }
+  .tool{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    color:var(--muted);font-size:11px;cursor:pointer;padding:6px 8px;border-radius:10px;
+  }
+  .tool .ic{font-size:20px}
+  .tool.active{color:var(--accent-2)}
+  .tool:active{background:var(--panel)}
+
+  /* Chat 输入栏 */
+  .chat{
+    position:absolute;left:0;right:0;bottom:0;height:96px;
+    background:var(--bg);border-top:1px solid var(--line);padding:10px 12px 26px;
+  }
+  .quick{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto}
+  .quick::-webkit-scrollbar{display:none}
+  .qchip{
+    flex:0 0 auto;padding:6px 10px;border-radius:14px;background:var(--panel);
+    border:1px solid var(--line);font-size:11.5px;color:var(--text);cursor:pointer;
+  }
+  .qchip.primary{background:linear-gradient(135deg,rgba(124,92,255,.2),rgba(54,209,196,.2));border-color:rgba(124,92,255,.5)}
+  .input-row{display:flex;align-items:center;gap:8px}
+  .input-row .input{
+    flex:1;height:40px;border-radius:20px;background:var(--panel);
+    border:1px solid var(--line);padding:0 14px;display:flex;align-items:center;
+    color:var(--muted);font-size:13.5px;
+  }
+  .input-row .input .at{color:var(--accent);margin-right:4px}
+  .input-row .mic,.input-row .send{
+    width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .input-row .mic{background:var(--panel);border:1px solid var(--line);color:var(--text)}
+  .input-row .send{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+
+  /* 抽屉（隐藏，仅作示意） */
+  .drawer{
+    position:absolute;left:0;right:0;bottom:0;height:62%;
+    background:var(--panel);border-radius:20px 20px 0 0;
+    transform:translateY(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);
+    z-index:60;padding:14px 16px 24px;
+    box-shadow:0 -10px 30px rgba(0,0,0,.4);
+  }
+  .drawer.open{transform:translateY(0)}
+  .drawer .grip{width:38px;height:4px;border-radius:2px;background:#3a4055;margin:0 auto 12px}
+  .drawer h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center;justify-content:space-between}
+  .drawer .close{font-size:18px;color:var(--muted);cursor:pointer}
+  .tabs{display:flex;gap:6px;margin-bottom:12px}
+  .tab{padding:6px 12px;border-radius:14px;background:var(--panel-2);font-size:12px;color:var(--muted);cursor:pointer}
+  .tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .row .k{color:var(--muted);font-size:12.5px}
+  .row .v{display:flex;align-items:center;gap:4px;color:var(--text)}
+  .ai-line{
+    margin-top:14px;background:var(--panel-2);border:1px solid var(--line);border-radius:14px;
+    padding:10px 12px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);
+  }
+  .ai-line .gen{
+    margin-left:auto;padding:6px 10px;border-radius:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-size:12px;cursor:pointer;
+  }
+
+  /* 遮罩 */
+  .mask{position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:55}
+  .mask.show{opacity:1;pointer-events:auto}
+
+  /* 浮动提示 */
+  .toast{
+    position:absolute;left:50%;top:120px;transform:translate(-50%,-10px);
+    background:rgba(0,0,0,.8);color:#fff;padding:8px 14px;border-radius:12px;font-size:12.5px;
+    opacity:0;transition:all .3s;z-index:80;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* 注解（手机外） */
+  .legend{
+    position:fixed;left:24px;top:24px;color:#9aa3bd;font-size:12.5px;line-height:1.7;
+    max-width:240px;background:rgba(255,255,255,.03);border:1px solid #20243a;
+    border-radius:12px;padding:12px 14px;
+  }
+  .legend b{color:#fff}
+  @media (max-width:900px){.legend{display:none}}
+</style>
+</head>
+<body>
+
+<div class="legend">
+  <b>3D AVG Vibecoding · 手机编辑器原型</b><br/>
+  · 顶栏：项目 / 撤销重做 / 发布<br/>
+  · 中部：3D 预览 + 对白气泡（点角色 / 气泡试试）<br/>
+  · 时间轴：剧情节点（点节点 / 点 +）<br/>
+  · 工具条：角色 / 场景 / 镜头 / 对白 / AI<br/>
+  · 底部：Chat 改写（点快捷指令）<br/>
+  注：本页为静态交互 Demo，最终运行时基于 <b>Unity 3D</b> 引擎。
+</div>
+
+<div class="phone" id="phone">
+  <div class="notch"></div>
+
+  <!-- 系统状态栏 -->
+  <div class="sys-status">
+    <span>9:41</span>
+    <div class="right">
+      <span>📶</span>
+      <span>📡</span>
+      <span class="battery"></span>
+    </div>
+  </div>
+
+  <!-- 编辑器顶栏 -->
+  <div class="topbar">
+    <div class="left">
+      <div class="icon-btn" title="返回">←</div>
+      <div class="title">深夜便利店 <span style="color:var(--muted);font-size:12px">▼</span></div>
+    </div>
+    <div class="right">
+      <div class="icon-btn" id="btnUndo" title="撤销">↶</div>
+      <div class="icon-btn" id="btnRedo" title="重做">↷</div>
+      <button class="pub-btn" id="btnPub">发布</button>
+    </div>
+  </div>
+
+  <!-- 3D 预览 -->
+  <div class="preview" id="preview">
+    <div class="stage">
+      <div class="floor"></div>
+      <div class="char" id="char">
+        <div class="hair"></div>
+        <div class="head">
+          <div class="eye l"></div>
+          <div class="eye r"></div>
+          <div class="mouth"></div>
+        </div>
+        <div class="collar"></div>
+        <div class="body"></div>
+        <div class="arm l"></div>
+        <div class="arm r"></div>
+        <div class="legs"></div>
+      </div>
+    </div>
+
+    <div class="name-tag"><span class="dot"></span> 林夏 · 微笑</div>
+    <div class="scene-info">
+      <div class="chip">🎬 中景</div>
+      <div class="chip">🌙 便利店·夜</div>
+    </div>
+
+    <div class="bubble" id="bubble">
+      <div class="speaker">💬 林夏</div>
+      <div class="text" id="bubbleText">欢迎光临，今天也辛苦啦……</div>
+      <div class="meta"><span>😊 微笑</span><span>🎙 已配音</span><span>节点 #n2</span></div>
+    </div>
+
+    <div class="play-fab" id="playFab" title="试玩">▶</div>
+  </div>
+
+  <!-- 时间轴 -->
+  <div class="timeline">
+    <div class="label"><span>剧情时间轴</span><b>第 1 章 · 相遇</b></div>
+    <div class="track" id="track">
+      <div class="node" data-id="n1"><div class="dot">🎬</div><div class="tag">镜头</div></div>
+      <div class="node active" data-id="n2"><div class="dot">💬</div><div class="tag">对白</div></div>
+      <div class="node" data-id="n3"><div class="dot">📖</div><div class="tag">旁白</div></div>
+      <div class="node" data-id="n4"><div class="dot">❓</div><div class="tag">选项</div></div>
+      <div class="node" data-id="n5"><div class="dot">💬</div><div class="tag">对白</div></div>
+      <div class="node" data-id="n6"><div class="dot">🌿</div><div class="tag">分支</div></div>
+      <div class="node" data-id="n7"><div class="dot">⚡</div><div class="tag">动作</div></div>
+      <div class="node"><div class="dot add">+</div><div class="tag">新增</div></div>
+    </div>
+  </div>
+
+  <!-- 工具条 -->
+  <div class="tools">
+    <div class="tool" data-panel="char"><div class="ic">🧍</div>角色</div>
+    <div class="tool" data-panel="scene"><div class="ic">🏞️</div>场景</div>
+    <div class="tool" data-panel="cam"><div class="ic">🎥</div>镜头</div>
+    <div class="tool active" data-panel="dlg"><div class="ic">💭</div>对白</div>
+    <div class="tool" data-panel="ai"><div class="ic">✨</div>AI</div>
+  </div>
+
+  <!-- Chat 输入栏 -->
+  <div class="chat">
+    <div class="quick">
+      <div class="qchip primary" data-q="让对白更口语化一点">✨ 改这句</div>
+      <div class="qchip" data-q="/续写">/续写</div>
+      <div class="qchip" data-q="/分支">/分支</div>
+      <div class="qchip" data-q="/优化">/优化</div>
+      <div class="qchip" data-q="@林夏 换个发型">@林夏</div>
+      <div class="qchip" data-q="/风格 治愈">/风格</div>
+    </div>
+    <div class="input-row">
+      <div class="input"><span class="at">@</span><span id="inputPh">说说想怎么改…</span></div>
+      <div class="mic">🎤</div>
+      <div class="send" id="btnSend">↑</div>
+    </div>
+  </div>
+
+  <!-- 抽屉：对白编辑 / 角色 / 镜头 -->
+  <div class="mask" id="mask"></div>
+
+  <div class="drawer" id="drawer">
+    <div class="grip"></div>
+    <h3 id="drawerTitle">对白编辑 · #n2 <span class="close" id="drawerClose">×</span></h3>
+    <div id="drawerBody">
+      <div class="tabs">
+        <div class="tab active">文本</div>
+        <div class="tab">情绪</div>
+        <div class="tab">语音</div>
+        <div class="tab">动作</div>
+      </div>
+      <div style="background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;line-height:1.6">
+        欢迎光临，今天也辛苦啦……
+      </div>
+      <div class="row"><span class="k">情绪</span><span class="v">😊 微笑 ›</span></div>
+      <div class="row"><span class="k">动作</span><span class="v">挥手打招呼 ›</span></div>
+      <div class="row"><span class="k">语音</span><span class="v">▶ 试听 · 重新生成</span></div>
+      <div class="ai-line">
+        <span>✨</span><span>让 AI 改一版"更冷淡"的语气</span>
+        <span class="gen">生成</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">已应用 AI 修改</div>
+</div>
+
+<script>
+  const $ = (s)=>document.querySelector(s);
+  const $$ = (s)=>document.querySelectorAll(s);
+
+  function toast(msg){
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._t);
+    t._t = setTimeout(()=>t.classList.remove('show'), 1400);
+  }
+
+  // 时间轴节点切换
+  const bubbleText = $('#bubbleText');
+  const sampleTexts = {
+    n1: { speaker:'🎬 镜头', text:'推近 · 便利店门口走入' },
+    n2: { speaker:'💬 林夏', text:'欢迎光临，今天也辛苦啦……' },
+    n3: { speaker:'📖 旁白', text:'已经是凌晨两点，店里只剩一盏黄灯。' },
+    n4: { speaker:'❓ 选项', text:'A. 买瓶水    B. 随便看看' },
+    n5: { speaker:'💬 林夏', text:'这款新品要不要试试？我自己也很喜欢。' },
+    n6: { speaker:'🌿 分支', text:'根据"好感度"决定后续走向' },
+    n7: { speaker:'⚡ 动作', text:'林夏递出一杯热咖啡' }
+  };
+  $$('.node[data-id]').forEach(n=>{
+    n.addEventListener('click', ()=>{
+      $$('.node').forEach(x=>x.classList.remove('active'));
+      n.classList.add('active');
+      const id = n.dataset.id;
+      const d = sampleTexts[id];
+      $('.bubble .speaker').textContent = d.speaker;
+      $('.bubble .text').textContent = d.text;
+      $('.bubble .meta').firstElementChild.textContent = '节点 #' + id;
+      // 简单的角色摇摆动画
+      const c = $('#char');
+      c.style.transition = 'transform .25s';
+      c.style.transform = 'translateX(calc(-50% + 6px))';
+      setTimeout(()=>{ c.style.transform = 'translateX(-50%)'; }, 220);
+    });
+  });
+
+  // 对白气泡 → 打开抽屉
+  function openDrawer(title){
+    if(title) $('#drawerTitle').firstChild.textContent = title + ' ';
+    $('#drawer').classList.add('open');
+    $('#mask').classList.add('show');
+  }
+  function closeDrawer(){
+    $('#drawer').classList.remove('open');
+    $('#mask').classList.remove('show');
+  }
+  $('#bubble').addEventListener('click', ()=>openDrawer('对白编辑 · #n2'));
+  $('#drawerClose').addEventListener('click', closeDrawer);
+  $('#mask').addEventListener('click', closeDrawer);
+
+  // 工具条切换
+  $$('.tool').forEach(t=>{
+    t.addEventListener('click', ()=>{
+      $$('.tool').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      const p = t.dataset.panel;
+      const map = { char:'角色面板', scene:'场景面板', cam:'镜头面板', dlg:'对白编辑 · #n2', ai:'AI 助手' };
+      openDrawer(map[p] || '面板');
+    });
+  });
+
+  // 角色点击
+  $('#char').addEventListener('click', (e)=>{
+    e.stopPropagation();
+    openDrawer('角色 · 林夏');
+  });
+
+  // Chat 快捷指令
+  $$('.qchip').forEach(c=>{
+    c.addEventListener('click', ()=>{
+      $('#inputPh').textContent = c.dataset.q;
+    });
+  });
+
+  // 发送 → 模拟 AI Patch 应用
+  $('#btnSend').addEventListener('click', ()=>{
+    const q = $('#inputPh').textContent;
+    if(!q || q.startsWith('说说')) { toast('先输入修改意图～'); return; }
+    toast('AI 正在改写…');
+    setTimeout(()=>{
+      $('.bubble .text').textContent = '欸，又见面了。要老样子吗？';
+      $('.bubble .speaker').textContent = '💬 林夏';
+      toast('已应用 AI 修改');
+      $('#inputPh').textContent = '说说想怎么改…';
+    }, 700);
+  });
+
+  // 撤销/重做/发布
+  $('#btnUndo').addEventListener('click', ()=>toast('已撤销 1 步'));
+  $('#btnRedo').addEventListener('click', ()=>toast('已重做'));
+  $('#btnPub').addEventListener('click', ()=>toast('打包中… 即将发布到抖音'));
+  $('#playFab').addEventListener('click', ()=>toast('进入试玩模式'));
+
+</script>
+</body>
+</html>

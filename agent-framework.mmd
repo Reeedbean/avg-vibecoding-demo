@@ -1,0 +1,363 @@
+%% =====================================================================
+%%  3D AVG Vibecoding · Agent 框架总览
+%%  说明：基于 Unity 3D Runtime 的多 Agent 协同生成系统
+%%  视图组成：
+%%   1. 顶层架构（用户 ↔ 编排层 ↔ 执行层 ↔ 服务层 ↔ Runtime）
+%%   2. Director 编排 Agent（内部）
+%%   3. Story Agent（内部）
+%%   4. Scene Agent（内部）
+%%   5. Camera Agent（内部）
+%%   6. Asset Agent（内部）
+%%   7. Animation Agent（内部）
+%%   8. Patch Agent（内部 · 编辑期增量）
+%%   9. QA Agent（内部 · 一致性 / 合规）
+%%  10. 端到端时序图（首次生成）
+%%  11. 端到端时序图（编辑期 Chat 改写）
+%% =====================================================================
+
+
+%% =====================================================================
+%% 1. 顶层架构
+%% =====================================================================
+flowchart LR
+  subgraph U[用户侧 · 抖音 App]
+    U1[创作者输入<br/>一句话 Prompt]
+    U2[手机端编辑器<br/>3D 预览 / 时间轴 / Chat]
+    U3[试玩 & 发布]
+  end
+
+  subgraph ORCH[编排层 · 云端]
+    D[Director Agent<br/>总编 / 任务规划 / 调度]
+  end
+
+  subgraph EXEC[执行层 · 多 Subagent 并行]
+    SA[Story Agent<br/>剧情 / 对白 / 分支]
+    SC[Scene Agent<br/>3D 场景搭建]
+    CM[Camera Agent<br/>镜头 / 运镜]
+    AS[Asset Agent<br/>资源检索 / 生成]
+    AN[Animation Agent<br/>动作 / 表情 / 口型]
+    PT[Patch Agent<br/>编辑期增量改写]
+    QA[QA Agent<br/>一致性 / 合规校验]
+  end
+
+  subgraph SVC[基础服务层]
+    LLM[(LLM 服务<br/>剧情 / 改写)]
+    TTS[(TTS 服务<br/>角色配音)]
+    T2I[(图像生成<br/>贴图 / 立绘)]
+    T2M[(动作生成<br/>Text2Motion)]
+    DB[(IR / 工程 DB)]
+    CDN[(资产 CDN)]
+    LIB[(资产库<br/>角色 / 场景 / 动作)]
+  end
+
+  subgraph RT[Unity Runtime · 端]
+    IR[IR 解释器<br/>StoryGraph + SceneGraph]
+    REN[Unity 渲染管线<br/>3D / 光照 / 后处理]
+    UI[编辑 UI<br/>UGUI / UI Toolkit]
+  end
+
+  U1 --> D
+  U2 -->|Chat 指令| PT
+  U2 -->|状态拉取| IR
+
+  D --> SA
+  D --> SC
+  D --> CM
+  D --> AS
+  D --> AN
+  D --> QA
+
+  SA --> LLM
+  SC --> LIB
+  CM --> LLM
+  AS --> LIB
+  AS --> T2I
+  AS --> CDN
+  AN --> T2M
+  AN --> TTS
+  PT --> LLM
+
+  SA --> DB
+  SC --> DB
+  CM --> DB
+  AN --> DB
+  PT --> DB
+  QA --> DB
+
+  DB --> IR
+  CDN --> REN
+  IR --> REN
+  IR --> UI
+  UI --> U2
+  U3 --> RT
+
+
+%% =====================================================================
+%% 2. Director Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph DIR[Director Agent · 总编排]
+    direction TB
+    D_IN[输入解析器<br/>Prompt + 风格 + 参数]
+    D_PLAN[剧情大纲规划<br/>章节 / 节奏 / 结局数]
+    D_DAG[任务 DAG 生成<br/>Subagent 依赖关系]
+    D_DISP[任务调度器<br/>并行 / 串行 / 重试]
+    D_AGG[结果聚合器<br/>合并各 Agent 产出]
+    D_REVIEW[复审仲裁<br/>冲突解决]
+    D_OUT[输出 IR v1<br/>+ 资产清单]
+
+    D_IN --> D_PLAN --> D_DAG --> D_DISP
+    D_DISP --> D_AGG --> D_REVIEW --> D_OUT
+    D_REVIEW -.重试.-> D_DISP
+  end
+
+  D_DISP -->|分发| SUB[(Story / Scene / Camera<br/>Asset / Animation)]
+  SUB -->|结果回流| D_AGG
+
+
+%% =====================================================================
+%% 3. Story Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph STORY[Story Agent · 剧情对白]
+    direction TB
+    S_IN[输入<br/>大纲 + 角色卡 + 风格]
+    S_CHAR[角色一致性检查器<br/>Persona Memory]
+    S_OUT_LINE[章节细纲生成<br/>Beat Sheet]
+    S_DLG[对白生成器<br/>语气 / 情绪标注]
+    S_BR[分支设计器<br/>选项 / 变量 / 跳转]
+    S_VAR[变量管理<br/>好感度 / 物品 / Flag]
+    S_FMT[StoryGraph IR 序列化]
+
+    S_IN --> S_CHAR
+    S_CHAR --> S_OUT_LINE --> S_DLG
+    S_OUT_LINE --> S_BR
+    S_BR --> S_VAR
+    S_DLG --> S_FMT
+    S_BR --> S_FMT
+    S_VAR --> S_FMT
+  end
+
+  S_FMT -->|StoryGraph JSON| OUT_S[(IR DB)]
+
+
+%% =====================================================================
+%% 4. Scene Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph SCENE[Scene Agent · 3D 场景]
+    direction TB
+    SC_IN[输入<br/>剧情背景描述]
+    SC_RET[场景模板检索<br/>Embedding 相似度]
+    SC_PICK[模板选择<br/>便利店 / 教室 / ...]
+    SC_LAY[空间布局规划<br/>角色 / 道具位点]
+    SC_LIGHT[光照与氛围<br/>白天 / 夜晚 / 雨]
+    SC_BGM[BGM / 环境音匹配]
+    SC_FMT[SceneGraph IR 序列化]
+
+    SC_IN --> SC_RET --> SC_PICK
+    SC_PICK --> SC_LAY --> SC_LIGHT --> SC_BGM --> SC_FMT
+  end
+
+  SC_RET --> LIB1[(场景资产库)]
+  SC_FMT -->|SceneGraph JSON| OUT_SC[(IR DB)]
+
+
+%% =====================================================================
+%% 5. Camera Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph CAM[Camera Agent · 镜头编排]
+    direction TB
+    C_IN[输入<br/>剧情节点 + 情绪 + 场景]
+    C_EMO[情绪分析<br/>悲伤 / 紧张 / 暧昧]
+    C_LIB[镜头预设库<br/>近景/中景/特写/过肩]
+    C_SEQ[镜头序列规划<br/>切镜节奏]
+    C_MOV[运镜参数<br/>推/拉/摇/移/跟随]
+    C_FMT[Shot List IR]
+
+    C_IN --> C_EMO
+    C_EMO --> C_LIB
+    C_LIB --> C_SEQ --> C_MOV --> C_FMT
+  end
+
+  C_FMT -->|Shot List| OUT_C[(IR DB)]
+
+
+%% =====================================================================
+%% 6. Asset Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph ASSET[Asset Agent · 资源管理]
+    direction TB
+    A_IN[资产需求<br/>角色 / 服装 / 道具 / BGM]
+    A_PARSE[需求解析器<br/>类型 / 标签 / 风格]
+    A_SEARCH[资产库检索<br/>Embedding + Tag]
+    A_HIT{命中?}
+    A_GEN[AIGC 生成<br/>T2I / 换装 / 风格化]
+    A_CACHE[缓存登记<br/>哈希去重]
+    A_CDN[上传 CDN<br/>多端可访问]
+    A_REF[输出资产 ID 列表]
+
+    A_IN --> A_PARSE --> A_SEARCH --> A_HIT
+    A_HIT -->|有| A_REF
+    A_HIT -->|无| A_GEN --> A_CACHE --> A_CDN --> A_REF
+  end
+
+  A_SEARCH --> LIB2[(资产库)]
+  A_CDN --> CDN1[(资产 CDN)]
+
+
+%% =====================================================================
+%% 7. Animation Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph ANIM[Animation Agent · 角色表演]
+    direction TB
+    AN_IN[输入<br/>角色 + 对白 + 情绪]
+    AN_ACT[动作匹配<br/>动作库 + 语义检索]
+    AN_GEN[Text2Motion<br/>无匹配时生成]
+    AN_FACE[表情融合<br/>Blendshape 权重]
+    AN_TTS[TTS 配音<br/>音色 + 情感]
+    AN_LIP[Lipsync<br/>音素 -> 嘴型]
+    AN_TIM[时间轴对齐<br/>动作 / 表情 / 语音]
+    AN_FMT[Performance IR]
+
+    AN_IN --> AN_ACT
+    AN_ACT -->|无| AN_GEN
+    AN_ACT --> AN_FACE
+    AN_GEN --> AN_FACE
+    AN_IN --> AN_TTS --> AN_LIP
+    AN_FACE --> AN_TIM
+    AN_LIP --> AN_TIM
+    AN_TIM --> AN_FMT
+  end
+
+  AN_FMT -->|Performance Track| OUT_AN[(IR DB)]
+
+
+%% =====================================================================
+%% 8. Patch Agent · 内部结构（编辑期增量）
+%% =====================================================================
+flowchart TB
+  subgraph PATCH[Patch Agent · 增量改写]
+    direction TB
+    P_IN[Chat 指令 / UI 操作]
+    P_NLU[意图识别<br/>改对白 / 加分支 / 换装]
+    P_CTX[上下文绑定<br/>当前节点 / @对象]
+    P_GEN[Patch 生成器<br/>调用对应 Subagent]
+    P_VAL[Schema 校验<br/>JSON Patch 合法性]
+    P_DIFF[Diff 渲染<br/>高亮变更]
+    P_APPLY[原子应用<br/>IR 增量更新]
+    P_HIST[历史栈<br/>Undo / Redo]
+
+    P_IN --> P_NLU --> P_CTX --> P_GEN --> P_VAL --> P_DIFF --> P_APPLY --> P_HIST
+    P_HIST -.回滚.-> P_APPLY
+  end
+
+  P_GEN -.调用.-> SA1[Story / Scene / Asset / ...]
+  P_APPLY --> DB1[(IR DB)]
+  P_APPLY --> RT1[Unity Runtime 实时刷新]
+
+
+%% =====================================================================
+%% 9. QA Agent · 内部结构
+%% =====================================================================
+flowchart TB
+  subgraph QAA[QA Agent · 质量与合规]
+    direction TB
+    Q_IN[输入<br/>完整 IR / 资产清单]
+    Q_CONS[一致性检查<br/>角色 / 时间线 / 变量]
+    Q_REACH[可达性检查<br/>分支 / 死路 / 孤立节点]
+    Q_PERF[性能预估<br/>资产体积 / 同屏数]
+    Q_COMP[合规扫描<br/>敏感词 / 图像审核]
+    Q_REPORT[报告输出<br/>错误 / 警告 / 建议]
+    Q_FIX[自动修复建议<br/>调用 Patch Agent]
+
+    Q_IN --> Q_CONS
+    Q_IN --> Q_REACH
+    Q_IN --> Q_PERF
+    Q_IN --> Q_COMP
+    Q_CONS --> Q_REPORT
+    Q_REACH --> Q_REPORT
+    Q_PERF --> Q_REPORT
+    Q_COMP --> Q_REPORT
+    Q_REPORT --> Q_FIX
+  end
+
+  Q_FIX -.派发.-> PT1[Patch Agent]
+
+
+%% =====================================================================
+%% 10. 端到端时序图（首次生成）
+%% =====================================================================
+sequenceDiagram
+    autonumber
+    actor User as 创作者
+    participant UI as 编辑器 UI
+    participant Dir as Director
+    participant Sty as Story
+    participant Scn as Scene
+    participant Cam as Camera
+    participant Ast as Asset
+    participant Ani as Animation
+    participant QA as QA
+    participant DB as IR DB
+    participant RT as Unity Runtime
+
+    User->>UI: 输入一句话 Prompt
+    UI->>Dir: 提交创作请求
+    Dir->>Dir: 解析意图 + 规划大纲
+    Dir->>Dir: 生成任务 DAG
+
+    par 并行执行
+        Dir->>Sty: 生成剧情对白
+        Sty-->>Dir: StoryGraph
+    and
+        Dir->>Scn: 搭建场景
+        Scn-->>Dir: SceneGraph
+    and
+        Dir->>Ast: 准备资产
+        Ast-->>Dir: 资产 ID 列表
+    end
+
+    Dir->>Cam: 编排镜头（依赖 Story+Scene）
+    Cam-->>Dir: Shot List
+    Dir->>Ani: 生成表演（依赖 Story+Asset）
+    Ani-->>Dir: Performance Track
+
+    Dir->>Dir: 聚合所有产出
+    Dir->>QA: 提交全量 IR 校验
+    QA-->>Dir: 报告（无致命错误）
+
+    Dir->>DB: 写入 IR v1
+    DB-->>RT: 推送 IR
+    RT->>UI: 加载 3D 预览
+    UI-->>User: 首版作品就绪
+
+
+%% =====================================================================
+%% 11. 端到端时序图（编辑期 Chat 改写）
+%% =====================================================================
+sequenceDiagram
+    autonumber
+    actor User as 创作者
+    participant UI as 编辑器 UI
+    participant Pt as Patch Agent
+    participant Sty as Story
+    participant DB as IR DB
+    participant RT as Unity Runtime
+
+    User->>UI: 输入 "@林夏 改得更冷淡一些"
+    UI->>Pt: 发送指令 + 当前上下文
+    Pt->>Pt: 意图识别 = 改对白语气
+    Pt->>Pt: 绑定上下文 = 节点 #n2 / 角色 lin
+    Pt->>Sty: 调用对白改写
+    Sty-->>Pt: 返回新文本 + 情绪
+    Pt->>Pt: 生成 JSON Patch
+    Pt->>Pt: Schema 校验
+    Pt->>DB: 应用 Patch（原子）
+    Pt->>UI: 返回 Diff（高亮变更）
+    DB-->>RT: 局部刷新（只重渲染受影响节点）
+    RT->>UI: 实时预览更新
+    UI-->>User: 看到新对白 + 可一键撤销

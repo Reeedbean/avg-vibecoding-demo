@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>编辑器细化 · 屏 5 + 屏 6 入口（Unity 3D Runtime）</title>
+<style>
+  :root{
+    --bg:#0b0d12;
+    --panel:#141823;
+    --panel-2:#1b2030;
+    --panel-3:#222840;
+    --line:#262c3d;
+    --text:#e7ecf5;
+    --muted:#8892a8;
+    --muted-2:#5d6680;
+    --accent:#7c5cff;
+    --accent-2:#36d1c4;
+    --accent-3:#ff7ab6;
+    --warn:#ff7a59;
+    --ok:#5be39a;
+    --gold:#ffc857;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#05060a;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 20% 0%, #1a1340 0%, transparent 60%),
+      radial-gradient(900px 500px at 80% 100%, #07343a 0%, transparent 60%),
+      #05060a;
+    padding:24px;
+  }
+
+  .head{
+    max-width:1500px;margin:0 auto 24px;
+    display:flex;justify-content:space-between;align-items:flex-end;
+  }
+  .head h1{margin:0 0 4px;font-size:18px}
+  .head .sub{font-size:12.5px;color:var(--muted)}
+  .head .sub b{color:var(--accent-2)}
+
+  .stage{
+    max-width:1500px;margin:0 auto;
+    display:grid;grid-template-columns:repeat(3, 1fr);gap:30px;align-items:start;
+  }
+  @media (max-width:1300px){
+    .stage{grid-template-columns:repeat(2, 1fr)}
+  }
+  @media (max-width:900px){
+    .stage{grid-template-columns:1fr}
+  }
+
+  .col{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .col .label{
+    font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px;
+  }
+  .col .label .b{
+    width:24px;height:24px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;
+  }
+  .col .label b{color:#fff}
+  .col .desc{font-size:12px;color:var(--muted);max-width:380px;text-align:center;line-height:1.6}
+
+  /* ==== 手机外壳 9:16 ==== */
+  .phone{
+    width:390px;height:812px;border-radius:46px;
+    background:#0b0d12;position:relative;
+    box-shadow:0 30px 70px rgba(0,0,0,.6), inset 0 0 0 2px #1d2234;
+    overflow:hidden;
+  }
+  .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:118px;height:28px;background:#000;border-radius:18px;z-index:50}
+  .sys{
+    position:absolute;top:0;left:0;right:0;height:42px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;font-size:13px;color:#fff;font-weight:600;z-index:40;
+  }
+  .sys .right{display:flex;gap:6px;align-items:center}
+  .battery{width:22px;height:11px;border:1px solid #fff;border-radius:3px;position:relative}
+  .battery::after{content:"";position:absolute;left:1px;top:1px;bottom:1px;width:80%;background:#fff;border-radius:1px}
+
+  /* ==== 顶栏 ==== */
+  .topbar{
+    position:absolute;top:42px;left:0;right:0;height:50px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 14px;border-bottom:1px solid var(--line);background:var(--bg);z-index:30;
+  }
+  .left,.right{display:flex;align-items:center;gap:8px}
+  .icon-btn{
+    width:34px;height:34px;border-radius:11px;background:var(--panel);
+    display:flex;align-items:center;justify-content:center;color:var(--text);
+    border:1px solid var(--line);font-size:15px;cursor:pointer;position:relative;
+  }
+  .icon-btn .dot-red{
+    position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--warn);
+  }
+  .icon-btn.glow{
+    background:linear-gradient(135deg,rgba(124,92,255,.25),rgba(54,209,196,.18));
+    border-color:rgba(124,92,255,.55);
+    box-shadow:0 0 0 0 rgba(124,92,255,.6);
+    animation:glow 2s infinite;
+  }
+  @keyframes glow{
+    0%,100%{box-shadow:0 0 0 0 rgba(124,92,255,.0)}
+    50%{box-shadow:0 0 0 6px rgba(124,92,255,.18)}
+  }
+  .ttl{font-size:14.5px;font-weight:600;display:flex;align-items:center;gap:4px}
+  .ttl small{color:var(--muted-2);font-size:11.5px;font-weight:500;margin-left:4px}
+  .pub{
+    height:34px;padding:0 12px;border-radius:11px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;font-size:13px;font-weight:600;border:none;
+  }
+
+  /* ==== 章节面包屑 ==== */
+  .crumbs{
+    position:absolute;top:92px;left:0;right:0;height:32px;
+    display:flex;align-items:center;gap:6px;padding:0 12px;
+    background:var(--panel);border-bottom:1px solid var(--line);font-size:11.5px;
+    overflow-x:auto;
+  }
+  .crumbs::-webkit-scrollbar{display:none}
+  .crumbs .ch{
+    flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:3px 9px;
+    border-radius:10px;background:var(--panel-2);color:var(--muted);
+    border:1px solid transparent;
+  }
+  .crumbs .ch.on{background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(54,209,196,.18));color:#fff;border-color:rgba(124,92,255,.4)}
+  .crumbs .ch .n{font-size:9.5px;color:var(--muted-2)}
+  .crumbs .ch.on .n{color:#dcdfe9}
+  .crumbs .arrow{color:var(--muted-2);font-size:12px}
+  .crumbs .map{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--accent-2);padding:3px 8px;border-radius:10px;background:rgba(54,209,196,.12);border:1px solid rgba(54,209,196,.35);cursor:pointer}
+
+  /* ==== 3D 预览 ==== */
+  .preview{
+    position:absolute;top:124px;left:0;right:0;height:380px;
+    background:
+      radial-gradient(600px 160px at 50% 100%, rgba(124,92,255,.22), transparent 70%),
+      radial-gradient(380px 200px at 80% 20%, rgba(54,209,196,.15), transparent 70%),
+      linear-gradient(180deg,#1a1f30 0%,#0d1018 100%);
+    overflow:hidden;
+  }
+  .floor{
+    position:absolute;left:-20%;right:-20%;bottom:0;height:70px;
+    background:linear-gradient(180deg, rgba(124,92,255,.18), transparent);
+    transform:perspective(360px) rotateX(60deg);transform-origin:center top;
+    border-top:1px solid rgba(124,92,255,.3);
+  }
+  /* 便利店环境暗示 */
+  .shelf{
+    position:absolute;left:8%;bottom:62px;width:30%;height:130px;
+    background:linear-gradient(180deg,#22283a,#15192b);
+    border:1px solid #2c344e;border-radius:6px;opacity:.7;
+  }
+  .shelf::before,.shelf::after{
+    content:"";position:absolute;left:8%;right:8%;height:4px;background:#3a4565;border-radius:2px;
+  }
+  .shelf::before{top:35%}
+  .shelf::after{top:70%}
+  .neon{
+    position:absolute;right:6%;top:30px;width:90px;height:30px;
+    background:linear-gradient(135deg,#ff7ab6,#7c5cff);border-radius:6px;
+    box-shadow:0 0 30px rgba(255,122,182,.5);
+    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;
+    letter-spacing:1px;
+  }
+
+  .char{position:absolute;left:50%;bottom:42px;transform:translateX(-50%);width:130px;height:260px;filter:drop-shadow(0 18px 28px rgba(124,92,255,.4))}
+  .char .head{position:absolute;left:50%;top:0;transform:translateX(-50%);width:74px;height:84px;border-radius:46% 46% 50% 50%;background:linear-gradient(180deg,#ffd9c4,#f8b89a)}
+  .char .hair{position:absolute;left:50%;top:-5px;transform:translateX(-50%);width:90px;height:70px;border-radius:50% 50% 40% 40%;background:linear-gradient(180deg,#3a2a1f,#1f1611)}
+  .char .eye{position:absolute;width:7px;height:9px;border-radius:50%;background:#1d1d2c;top:42px}
+  .char .eye.l{left:27px}.char .eye.r{right:27px}
+  .char .mouth{position:absolute;left:50%;top:60px;transform:translateX(-50%);width:16px;height:6px;border-radius:0 0 12px 12px;background:#c9594d}
+  .char .body{position:absolute;left:50%;top:74px;transform:translateX(-50%);width:108px;height:138px;border-radius:54px 54px 28px 28px;background:linear-gradient(180deg,#7c5cff,#4d36b8)}
+  .char .collar{position:absolute;left:50%;top:74px;transform:translateX(-50%);width:54px;height:12px;background:#fff;border-radius:0 0 18px 18px;opacity:.9}
+  .char .arm{position:absolute;top:84px;width:22px;height:108px;background:linear-gradient(180deg,#7c5cff,#4d36b8);border-radius:13px}
+  .char .arm.l{left:5px;transform:rotate(8deg)}
+  .char .arm.r{right:5px;transform:rotate(-8deg)}
+  .char .legs{position:absolute;left:50%;top:204px;transform:translateX(-50%);width:82px;height:54px;background:#2c3247;border-radius:11px 11px 4px 4px}
+  /* 选中态 */
+  .char .ring{
+    position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);
+    width:140px;height:30px;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(54,209,196,.55),transparent 70%);
+    animation:ring 2.2s infinite;
+  }
+  @keyframes ring{
+    0%,100%{transform:translateX(-50%) scale(.95);opacity:.7}
+    50%{transform:translateX(-50%) scale(1.08);opacity:1}
+  }
+  .sway{animation:sway 3.6s ease-in-out infinite}
+  @keyframes sway{
+    0%,100%{transform:translateX(-50%) rotate(-1.4deg)}
+    50%{transform:translateX(-50%) rotate(1.4deg)}
+  }
+
+  /* HUD */
+  .name-tag{
+    position:absolute;top:14px;left:14px;padding:5px 10px;border-radius:14px;
+    background:rgba(0,0,0,.5);backdrop-filter:blur(8px);font-size:12px;
+    display:flex;align-items:center;gap:6px;
+  }
+  .name-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+  .scene-info{position:absolute;top:14px;right:14px;display:flex;gap:5px}
+  .scene-info .chip{padding:4px 9px;border-radius:13px;font-size:11px;background:rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+
+  /* 节点角标（在预览内显示当前节点位置） */
+  .node-pin{
+    position:absolute;left:50%;bottom:218px;transform:translateX(-50%);
+    background:rgba(124,92,255,.28);border:1px solid rgba(124,92,255,.7);
+    color:#fff;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:10px;
+    backdrop-filter:blur(8px);
+  }
+
+  /* 角色快捷动作环（长按弹出） */
+  .action-ring{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:200px;height:200px;border-radius:50%;
+    pointer-events:none;
+  }
+  .action-ring .it{
+    position:absolute;width:42px;height:42px;border-radius:50%;
+    background:rgba(15,18,28,.85);border:1px solid rgba(255,255,255,.15);
+    backdrop-filter:blur(10px);
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    box-shadow:0 6px 16px rgba(0,0,0,.4);
+  }
+
+  /* 对白气泡 */
+  .bubble{
+    position:absolute;left:14px;right:14px;bottom:14px;
+    background:rgba(15,18,28,.82);backdrop-filter:blur(14px);
+    border:1px solid rgba(124,92,255,.4);border-radius:18px;
+    padding:11px 13px;
+  }
+  .bubble .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .bubble .speaker{font-size:11.5px;color:var(--accent-2);font-weight:700;display:flex;align-items:center;gap:5px}
+  .bubble .id{font-size:10px;color:var(--muted-2)}
+  .bubble .text{font-size:14.5px;line-height:1.55}
+  .bubble .meta{display:flex;gap:5px;margin-top:8px;font-size:10.5px;color:var(--muted)}
+  .bubble .meta span{padding:2px 7px;background:#1f2334;border-radius:6px;display:flex;align-items:center;gap:3px}
+  .bubble .edit-hint{position:absolute;top:-8px;right:14px;background:var(--accent);color:#fff;font-size:9.5px;font-weight:700;padding:2px 6px;border-radius:6px}
+
+  /* 浮钮 */
+  .play-fab{
+    position:absolute;right:14px;bottom:200px;z-index:25;
+    width:48px;height:48px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px;
+    box-shadow:0 10px 25px rgba(124,92,255,.5);
+  }
+  .map-fab{
+    position:absolute;left:14px;bottom:200px;z-index:25;
+    width:48px;height:48px;border-radius:50%;
+    background:rgba(15,18,28,.85);backdrop-filter:blur(10px);
+    border:1px solid rgba(54,209,196,.5);
+    display:flex;align-items:center;justify-content:center;color:var(--accent-2);font-size:20px;
+    box-shadow:0 10px 25px rgba(0,0,0,.4);
+  }
+  .map-fab .lbl{
+    position:absolute;left:54px;white-space:nowrap;font-size:10.5px;font-weight:600;color:var(--accent-2);
+    background:rgba(15,18,28,.9);border:1px solid rgba(54,209,196,.4);
+    padding:3px 8px;border-radius:8px;
+  }
+
+  /* 时间轴 */
+  .tl-wrap{
+    position:absolute;left:0;right:0;top:504px;height:96px;
+    background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+    padding:8px 10px 6px;
+  }
+  .tl-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .tl-head .l{font-size:11.5px;color:var(--muted)}
+  .tl-head .l b{color:var(--text)}
+  .tl-head .r{display:flex;gap:6px}
+  .tl-head .r .t{font-size:10.5px;padding:3px 8px;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;color:var(--muted)}
+  .tl-head .r .t.on{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent}
+  .track{display:flex;gap:7px;overflow-x:auto;padding-bottom:4px;align-items:flex-start}
+  .track::-webkit-scrollbar{display:none}
+  .nd{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;position:relative}
+  .nd .d{width:34px;height:34px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:var(--panel-2);border:1px solid var(--line);font-size:14px;position:relative}
+  .nd.on .d{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;box-shadow:0 4px 12px rgba(124,92,255,.5)}
+  .nd .tg{font-size:9.5px;color:var(--muted)}
+  .nd.on .tg{color:#fff;font-weight:600}
+  .nd .add{background:transparent;border:1px dashed var(--line);color:var(--muted)}
+  /* 分支节点的小尾巴 */
+  .nd.branch::after{
+    content:"";position:absolute;right:-7px;top:11px;width:7px;height:14px;
+    border-right:2px dashed var(--accent-3);border-top:2px dashed var(--accent-3);
+    border-radius:0 6px 0 0;
+  }
+  .nd .num{
+    position:absolute;top:-4px;right:-4px;background:#0b0d12;border:1px solid var(--line);
+    color:var(--muted);font-size:8.5px;border-radius:6px;padding:0 3px;line-height:11px;
+  }
+
+  /* 工具条 */
+  .tools{
+    position:absolute;left:0;right:0;top:600px;height:60px;
+    display:flex;align-items:center;justify-content:space-around;
+    background:var(--bg);border-bottom:1px solid var(--line);
+  }
+  .tl{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);font-size:10.5px;padding:4px 8px;border-radius:10px}
+  .tl .ic{font-size:18px}
+  .tl.on{color:var(--accent-2)}
+  .tl.on .ic{filter:drop-shadow(0 0 6px rgba(54,209,196,.6))}
+
+  /* Chat 输入 */
+  .chat{
+    position:absolute;left:0;right:0;bottom:0;height:118px;
+    background:var(--bg);border-top:1px solid var(--line);padding:9px 10px 22px;
+  }
+  .qk{display:flex;gap:6px;margin-bottom:7px;overflow-x:auto}
+  .qk::-webkit-scrollbar{display:none}
+  .q{flex:0 0 auto;padding:6px 10px;border-radius:13px;background:var(--panel);border:1px solid var(--line);font-size:11.5px;color:var(--text)}
+  .q.p{background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(54,209,196,.18));border-color:rgba(124,92,255,.5)}
+  .q.cmd{color:var(--accent-2)}
+  .ctx{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:11px;
+    padding:5px 9px;font-size:10.5px;color:var(--muted);margin-bottom:6px;
+    display:flex;align-items:center;gap:5px;
+  }
+  .ctx b{color:var(--accent);font-weight:600}
+  .ctx .x{margin-left:auto;color:var(--muted-2);cursor:pointer}
+  .ir{display:flex;align-items:center;gap:8px}
+  .ir .in{flex:1;height:38px;border-radius:19px;background:var(--panel);border:1px solid var(--line);padding:0 14px;display:flex;align-items:center;color:var(--muted);font-size:13px}
+  .ir .in .at{color:var(--accent);margin-right:4px;font-weight:600}
+  .ir .mc,.ir .sd{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .ir .mc{background:var(--panel);border:1px solid var(--line)}
+  .ir .sd{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-weight:700}
+
+  /* ==== 入口标注：屏 6 入口的 3 个位置 ==== */
+  .badge-entry{
+    position:absolute;z-index:60;
+    background:#fff;color:#0b0d12;font-size:10px;font-weight:700;
+    padding:3px 7px;border-radius:8px;white-space:nowrap;
+    box-shadow:0 6px 14px rgba(0,0,0,.45);
+    display:flex;align-items:center;gap:4px;
+  }
+  .badge-entry .num{
+    width:14px;height:14px;border-radius:50%;background:var(--warn);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:9px;
+  }
+  .badge-entry::after{
+    content:"";position:absolute;width:8px;height:8px;background:#fff;
+    transform:rotate(45deg);
+  }
+  .badge-entry.b1{top:62px;right:64px}
+  .badge-entry.b1::after{top:-3px;left:50%;margin-left:-4px}
+  .badge-entry.b2{top:108px;right:14px}
+  .badge-entry.b2::after{left:-3px;top:50%;margin-top:-4px}
+  .badge-entry.b3{bottom:286px;left:64px}
+  .badge-entry.b3::after{top:50%;left:-3px;margin-top:-4px}
+
+  /* ==== 屏 6（侧边小图）====  */
+  .screen-6{
+    width:340px;height:auto;
+    background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;
+  }
+  .screen-6 h3{margin:0 0 10px;font-size:13px;color:var(--text);display:flex;align-items:center;gap:6px}
+  .screen-6 h3 .b{
+    width:22px;height:22px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;
+  }
+  .mini-graph{
+    height:300px;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;position:relative;overflow:hidden;
+  }
+  .gnode{
+    position:absolute;padding:5px 8px;border-radius:8px;font-size:10px;font-weight:600;
+    background:var(--panel-3);border:1px solid var(--line);white-space:nowrap;
+  }
+  .gnode.start{background:linear-gradient(135deg,var(--accent-2),#5be39a);color:#0b0d12;border:none}
+  .gnode.choice{background:linear-gradient(135deg,#ffc857,#ff7a59);color:#0b0d12;border:none}
+  .gnode.end{background:linear-gradient(135deg,#ff7ab6,#7c5cff);color:#fff;border:none}
+  .gnode.cur{outline:2px solid var(--accent);outline-offset:2px}
+  svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .screen-6 .ent{
+    margin-top:12px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px;
+  }
+  .screen-6 .ent .tt{font-size:12px;font-weight:600;margin-bottom:6px}
+  .screen-6 .ent .it{font-size:11.5px;color:var(--muted);display:flex;align-items:flex-start;gap:7px;margin-bottom:5px;line-height:1.5}
+  .screen-6 .ent .it b{color:var(--text);font-weight:600}
+  .screen-6 .ent .it .n{
+    flex:0 0 auto;width:16px;height:16px;border-radius:50%;background:var(--warn);color:#fff;font-size:9.5px;
+    display:flex;align-items:center;justify-content:center;font-weight:700;margin-top:1px;
+  }
+
+  /* ==== 注释卡片 ==== */
+  .anno-col{display:flex;flex-direction:column;gap:14px;width:340px}
+  .anno{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;
+  }
+  .anno h4{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:6px}
+  .anno h4 .ic{
+    width:22px;height:22px;border-radius:7px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;
+  }
+  .anno ul{margin:0;padding-left:16px;font-size:12px;color:#c4cbe0;line-height:1.7}
+  .anno ul li{margin-bottom:4px}
+  .anno ul li b{color:#fff;font-weight:600}
+  .anno .tag{
+    display:inline-block;padding:1px 7px;border-radius:6px;font-size:10.5px;font-weight:600;
+    background:var(--warn);color:#fff;margin-right:4px;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="head">
+  <div>
+    <h1>编辑器细化 · 屏 5 全貌</h1>
+    <div class="sub">基于 <b>Unity 3D</b> 引擎运行时 · 同时标注 <span style="color:var(--warn)">屏 6（剧情总览）</span> 的三个入口</div>
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- ============== 屏 5 大图（细化） ============== -->
+  <div class="col">
+    <div class="label"><div class="b">5</div> <b>手机端编辑器</b> · 高保真</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span>📡</span><span class="battery"></span></div></div>
+
+      <!-- 顶栏 -->
+      <div class="topbar">
+        <div class="left">
+          <div class="icon-btn">←</div>
+          <div class="ttl">深夜便利店 ▼ <small>第 1 章</small></div>
+        </div>
+        <div class="right">
+          <div class="icon-btn">↶</div>
+          <div class="icon-btn">↷</div>
+          <!-- ★ 入口 1：顶栏剧情总览图标 -->
+          <div class="icon-btn glow" title="剧情总览">🗺️</div>
+          <button class="pub">发布</button>
+        </div>
+      </div>
+
+      <!-- 入口 1 标注 -->
+      <div class="badge-entry b1"><span class="num">1</span> 屏 6 入口 · 全局图标</div>
+
+      <!-- 章节面包屑 -->
+      <div class="crumbs">
+        <div class="ch on"><span>第 1 章</span><span class="n">12 节点</span></div>
+        <span class="arrow">›</span>
+        <div class="ch"><span>第 2 章</span><span class="n">18 节点</span></div>
+        <span class="arrow">›</span>
+        <div class="ch"><span>第 3 章</span><span class="n">15 节点</span></div>
+        <!-- ★ 入口 2：面包屑右侧的"看全图"链接 -->
+        <div class="map">🗺️ 全部 · 看图</div>
+      </div>
+
+      <!-- 入口 2 标注 -->
+      <div class="badge-entry b2"><span class="num">2</span> 屏 6 入口 · "看全图"</div>
+
+      <!-- 3D 预览 -->
+      <div class="preview">
+        <div class="floor"></div>
+        <div class="shelf"></div>
+        <div class="neon">24H</div>
+
+        <div class="char sway">
+          <div class="hair"></div>
+          <div class="head"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
+          <div class="collar"></div>
+          <div class="body"></div>
+          <div class="arm l"></div><div class="arm r"></div>
+          <div class="legs"></div>
+          <div class="ring"></div>
+        </div>
+
+        <div class="name-tag"><span class="dot"></span> 林夏 · 微笑（已选中）</div>
+        <div class="scene-info">
+          <div class="chip">🎬 中景</div>
+          <div class="chip">🌙 便利店·夜</div>
+          <div class="chip">🎵 Lofi</div>
+        </div>
+
+        <div class="node-pin">⏺ 当前节点 #n2 · 对白</div>
+
+        <div class="bubble">
+          <div class="edit-hint">点击编辑</div>
+          <div class="top">
+            <div class="speaker">💬 林夏</div>
+            <div class="id">节点 #n2 · 时长 2.4s</div>
+          </div>
+          <div class="text">欢迎光临，今天也辛苦啦……</div>
+          <div class="meta">
+            <span>😊 微笑</span>
+            <span>🎙 已配音</span>
+            <span>👋 挥手</span>
+            <span>💡 提示语</span>
+          </div>
+        </div>
+
+        <!-- ★ 入口 3：左下角悬浮"剧情图"按钮 -->
+        <div class="map-fab">
+          🗺️
+          <div class="lbl">剧情总览</div>
+        </div>
+
+        <div class="play-fab">▶</div>
+      </div>
+
+      <!-- 入口 3 标注 -->
+      <div class="badge-entry b3"><span class="num">3</span> 屏 6 入口 · 悬浮地图钮</div>
+
+      <!-- 时间轴 -->
+      <div class="tl-wrap">
+        <div class="tl-head">
+          <div class="l">第 1 章 · <b>相遇·西装男人</b></div>
+          <div class="r">
+            <span class="t on">节点</span>
+            <span class="t">秒</span>
+            <span class="t">章节</span>
+          </div>
+        </div>
+        <div class="track">
+          <div class="nd"><div class="d">🎬<span class="num">1</span></div><div class="tg">推近</div></div>
+          <div class="nd on"><div class="d">💬<span class="num">2</span></div><div class="tg">对白</div></div>
+          <div class="nd"><div class="d">📖<span class="num">3</span></div><div class="tg">旁白</div></div>
+          <div class="nd"><div class="d">🎬<span class="num">4</span></div><div class="tg">特写</div></div>
+          <div class="nd branch"><div class="d">❓<span class="num">5</span></div><div class="tg">选项</div></div>
+          <div class="nd"><div class="d">💬<span class="num">6A</span></div><div class="tg">分支A</div></div>
+          <div class="nd"><div class="d">💬<span class="num">6B</span></div><div class="tg">分支B</div></div>
+          <div class="nd"><div class="d">⚡<span class="num">7</span></div><div class="tg">动作</div></div>
+          <div class="nd"><div class="d">🌿<span class="num">8</span></div><div class="tg">合并</div></div>
+          <div class="nd"><div class="d add">+</div><div class="tg">新增</div></div>
+        </div>
+      </div>
+
+      <!-- 工具条 -->
+      <div class="tools">
+        <div class="tl"><div class="ic">🧍</div>角色</div>
+        <div class="tl"><div class="ic">🏞️</div>场景</div>
+        <div class="tl"><div class="ic">🎥</div>镜头</div>
+        <div class="tl on"><div class="ic">💭</div>对白</div>
+        <div class="tl"><div class="ic">🔀</div>分支</div>
+        <div class="tl"><div class="ic">✨</div>AI</div>
+      </div>
+
+      <!-- Chat 输入栏 -->
+      <div class="chat">
+        <div class="qk">
+          <div class="q p">✨ 改这句</div>
+          <div class="q cmd">/续写</div>
+          <div class="q cmd">/分支</div>
+          <div class="q cmd">/优化</div>
+          <div class="q">@林夏</div>
+          <div class="q cmd">/风格</div>
+        </div>
+        <div class="ctx">已锁定上下文：<b>#n2 林夏 · 对白</b><span class="x">✕</span></div>
+        <div class="ir">
+          <div class="in"><span class="at">@</span>说说想怎么改…（按住 🎤 说话）</div>
+          <div class="mc">🎤</div>
+          <div class="sd">↑</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============== 屏 6 缩略 + 入口说明 ============== -->
+  <div class="col">
+    <div class="label"><div class="b">6</div> <b>剧情总览</b> · 入口在哪里</div>
+
+    <div class="screen-6">
+      <h3><span class="b">6</span> 剧情总览（点入口跳到这里）</h3>
+      <div class="mini-graph">
+        <svg class="lines" viewBox="0 0 280 290" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="lg6" x1="0" x2="1">
+              <stop offset="0" stop-color="#7c5cff" stop-opacity=".7"/>
+              <stop offset="1" stop-color="#36d1c4" stop-opacity=".7"/>
+            </linearGradient>
+          </defs>
+          <path d="M140 22 C 140 40, 140 50, 140 64" stroke="url(#lg6)" stroke-width="2" fill="none"/>
+          <path d="M140 84 C 140 100, 140 110, 140 124" stroke="url(#lg6)" stroke-width="2" fill="none"/>
+          <path d="M140 142 C 140 158, 70 158, 70 178" stroke="url(#lg6)" stroke-width="2" fill="none"/>
+          <path d="M140 142 C 140 158, 210 158, 210 178" stroke="url(#lg6)" stroke-width="2" fill="none"/>
+          <path d="M70 198 C 70 218, 140 218, 140 232" stroke="url(#lg6)" stroke-width="2" fill="none"/>
+          <path d="M210 198 C 210 218, 140 218, 140 232" stroke="url(#lg6)" stroke-width="2" fill="none"/>
+          <path d="M140 252 C 140 270, 80 268, 80 280" stroke="#ff7ab6" stroke-width="2" fill="none" stroke-dasharray="3 3"/>
+          <path d="M140 252 C 140 270, 200 268, 200 280" stroke="#36d1c4" stroke-width="2" fill="none" stroke-dasharray="3 3"/>
+        </svg>
+        <div class="gnode start" style="left:50%;top:6px;transform:translateX(-50%)">▶ 开始</div>
+        <div class="gnode cur" style="left:50%;top:64px;transform:translateX(-50%)">📖 第 1 章 · #n2</div>
+        <div class="gnode choice" style="left:50%;top:124px;transform:translateX(-50%)">❓ 主动询问？</div>
+        <div class="gnode" style="left:25px;top:178px">A · 主动</div>
+        <div class="gnode" style="left:170px;top:178px">B · 沉默</div>
+        <div class="gnode" style="left:50%;top:232px;transform:translateX(-50%)">📖 第 2 章 · 夜雨</div>
+        <div class="gnode end" style="left:25px;top:280px">🌧 BE</div>
+        <div class="gnode end" style="left:160px;top:280px">🌅 GE</div>
+      </div>
+
+      <div class="ent">
+        <div class="tt">📍 屏 6 的 3 个入口</div>
+        <div class="it"><div class="n">1</div><div><b>顶栏 🗺️ 图标</b>（常驻）— 任何时候都能一键切到全局图，最直接的入口。</div></div>
+        <div class="it"><div class="n">2</div><div><b>章节面包屑右侧"看全图"</b> — 在跨章节场景下顺手看到分支结构。</div></div>
+        <div class="it"><div class="n">3</div><div><b>3D 预览左下角悬浮按钮</b> — 编辑沉浸态下，单手拇指就能呼出。</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============== 屏 5 注释 ============== -->
+  <div class="col anno-col" style="align-items:flex-start">
+    <div class="label"><div class="b">i</div> <b>屏 5 设计要点</b></div>
+
+    <div class="anno">
+      <h4><span class="ic">①</span> 顶栏：项目 + 章节 + 操作</h4>
+      <ul>
+        <li>项目名 ▼ 可下拉切章节 / 改标题</li>
+        <li>撤销 / 重做 基于 Patch 历史栈</li>
+        <li><b>🗺️ 剧情总览</b><span class="tag">入口 1</span>常驻，发光提示</li>
+        <li>"发布"按钮一键进入屏 8</li>
+      </ul>
+    </div>
+
+    <div class="anno">
+      <h4><span class="ic">②</span> 章节面包屑（新增）</h4>
+      <ul>
+        <li>当前章高亮，左右可滑切章</li>
+        <li>每章显示节点数，预估工作量</li>
+        <li>右侧 <b>🗺️ 全部·看图</b><span class="tag">入口 2</span>跳屏 6</li>
+      </ul>
+    </div>
+
+    <div class="anno">
+      <h4><span class="ic">③</span> 3D 预览：所见即所得</h4>
+      <ul>
+        <li>角色被选中时显示 <b>地面光环</b> + 名字标签</li>
+        <li>点角色 → 角色面板；长按 → 快捷动作环</li>
+        <li>顶部 chip：镜头 / 场景 / BGM 一目了然</li>
+        <li>对白气泡含<b>时长 / 情绪 / 语音 / 动作</b>四项元数据</li>
+        <li>左下角 <b>🗺️ 浮钮</b><span class="tag">入口 3</span>，单手拇指可达</li>
+      </ul>
+    </div>
+
+    <div class="anno">
+      <h4><span class="ic">④</span> 时间轴：节点 + 分支可视化</h4>
+      <ul>
+        <li>节点带<b>序号角标</b>（1, 2, 6A, 6B…）</li>
+        <li>分支节点用 <b>虚线尾巴</b> 提示有 A/B 路径</li>
+        <li>合并节点用 🌿 标识汇流</li>
+        <li>右上角切换：节点 / 秒 / 章节 三种粒度</li>
+      </ul>
+    </div>
+
+    <div class="anno">
+      <h4><span class="ic">⑤</span> 工具条 + Chat（一等公民）</h4>
+      <ul>
+        <li>新增 <b>🔀 分支</b> 按钮（橙光式分支管理）</li>
+        <li>Chat 上方常驻 <b>"上下文锁定卡"</b>：清楚告诉用户 AI 默认改谁</li>
+        <li>支持 @ 角色 / / 命令 / 长按🎤 语音</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

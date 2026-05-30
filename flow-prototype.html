@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3D AVG Vibecoding · 全流程原型（Unity Runtime）</title>
+<style>
+  :root{
+    --bg:#0b0d12;
+    --panel:#141823;
+    --panel-2:#1b2030;
+    --line:#262c3d;
+    --text:#e7ecf5;
+    --muted:#8892a8;
+    --accent:#7c5cff;
+    --accent-2:#36d1c4;
+    --warn:#ff7a59;
+    --ok:#5be39a;
+    --pink:#ff7ab6;
+    --gold:#ffc857;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:#05060a;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif}
+  body{
+    min-height:100vh;
+    background:
+      radial-gradient(1200px 600px at 20% 0%, #1a1340 0%, transparent 60%),
+      radial-gradient(900px 500px at 80% 100%, #07343a 0%, transparent 60%),
+      #05060a;
+    overflow-x:auto;
+  }
+
+  .header{
+    position:sticky;top:0;left:0;right:0;z-index:100;
+    backdrop-filter:blur(12px);background:rgba(5,6,10,.75);
+    border-bottom:1px solid #1d2234;
+    padding:14px 24px;display:flex;align-items:center;justify-content:space-between;
+  }
+  .header h1{margin:0;font-size:16px;font-weight:600;letter-spacing:.5px}
+  .header .sub{font-size:12px;color:var(--muted)}
+  .header .legend{display:flex;gap:14px;font-size:12px;color:var(--muted)}
+  .header .legend b{color:#fff;margin-right:4px}
+
+  .flow{
+    display:flex;gap:36px;padding:36px 36px 60px;align-items:flex-start;
+    width:max-content;
+  }
+
+  .step{
+    display:flex;flex-direction:column;align-items:center;gap:14px;position:relative;
+  }
+  .step .num{
+    display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;
+  }
+  .step .num .badge{
+    width:26px;height:26px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;
+  }
+  .step .num b{color:#fff;font-weight:600}
+  .step .desc{font-size:12.5px;color:var(--muted);max-width:330px;text-align:center;line-height:1.6}
+
+  /* 流程箭头 */
+  .arrow{
+    align-self:center;font-size:28px;color:#3a4055;margin-top:160px;user-select:none;
+  }
+
+  /* ====== 手机外壳 (9:16) ====== */
+  .phone{
+    width:330px;height:586px;border-radius:38px;
+    background:#0b0d12;position:relative;
+    box-shadow: 0 20px 50px rgba(0,0,0,.55), inset 0 0 0 2px #1d2234;
+    overflow:hidden;
+  }
+  .notch{
+    position:absolute;top:8px;left:50%;transform:translateX(-50%);
+    width:100px;height:24px;background:#000;border-radius:14px;z-index:50;
+  }
+  .sys{
+    position:absolute;top:0;left:0;right:0;height:36px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 22px;font-size:11.5px;color:#fff;font-weight:600;z-index:40;
+  }
+  .sys .right{display:flex;gap:5px;align-items:center;font-size:11px}
+  .topbar{
+    position:absolute;top:36px;left:0;right:0;height:42px;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 12px;border-bottom:1px solid var(--line);background:var(--bg);z-index:30;
+  }
+  .topbar .ttl{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:4px}
+  .icon-btn{
+    width:28px;height:28px;border-radius:9px;background:var(--panel);
+    display:flex;align-items:center;justify-content:center;color:var(--text);
+    border:1px solid var(--line);font-size:12.5px;cursor:pointer
+  }
+  .pub-btn{
+    height:28px;padding:0 10px;border-radius:9px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;font-size:12px;font-weight:600;border:none;cursor:pointer
+  }
+  .left,.right{display:flex;align-items:center;gap:6px}
+
+  /* 通用内容区 */
+  .body{
+    position:absolute;top:78px;left:0;right:0;bottom:0;overflow:hidden;
+  }
+
+  /* ===== 屏 1：项目列表 / 新建 ===== */
+  .hero{
+    padding:14px 14px 0;
+  }
+  .hero .greet{font-size:13px;color:var(--muted);margin-bottom:4px}
+  .hero h2{margin:0 0 14px;font-size:20px;font-weight:700;line-height:1.3}
+  .hero h2 span{background:linear-gradient(135deg,var(--accent),var(--accent-2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .new-card{
+    margin:0 14px;padding:14px;border-radius:18px;
+    background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(54,209,196,.18));
+    border:1px solid rgba(124,92,255,.45);
+    display:flex;align-items:center;gap:12px;cursor:pointer;
+  }
+  .new-card .ic{
+    width:42px;height:42px;border-radius:14px;background:rgba(255,255,255,.1);
+    display:flex;align-items:center;justify-content:center;font-size:22px;
+  }
+  .new-card .t{font-size:14.5px;font-weight:600}
+  .new-card .s{font-size:11.5px;color:#cbd2e6;margin-top:2px}
+  .section-t{padding:18px 14px 8px;font-size:13px;color:var(--muted);display:flex;justify-content:space-between}
+  .proj-list{padding:0 14px;display:flex;flex-direction:column;gap:10px}
+  .proj{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;
+    display:flex;gap:10px;align-items:center;
+  }
+  .proj .cover{
+    width:48px;height:48px;border-radius:10px;flex:0 0 auto;
+    background:linear-gradient(135deg,#ff7ab6,#7c5cff);
+    display:flex;align-items:center;justify-content:center;font-size:22px;
+  }
+  .proj.b2 .cover{background:linear-gradient(135deg,#36d1c4,#5be39a)}
+  .proj.b3 .cover{background:linear-gradient(135deg,#ffc857,#ff7a59)}
+  .proj .info{flex:1;min-width:0}
+  .proj .info .nm{font-size:14px;font-weight:600}
+  .proj .info .me{font-size:11px;color:var(--muted);margin-top:2px;display:flex;gap:8px}
+  .proj .more{color:var(--muted);font-size:18px}
+
+  /* ===== 屏 2：一句话 Prompt ===== */
+  .prompt-wrap{padding:16px 14px;height:100%;display:flex;flex-direction:column}
+  .prompt-wrap h2{margin:6px 0 4px;font-size:18px}
+  .prompt-wrap .lead{font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+  .input-area{
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    padding:12px;font-size:13.5px;line-height:1.6;color:var(--text);
+    min-height:120px;
+  }
+  .input-area .placeholder{color:#fff}
+  .input-area .typed{color:var(--accent-2)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{
+    padding:6px 10px;border-radius:14px;background:var(--panel-2);
+    border:1px solid var(--line);font-size:11.5px;color:var(--text);
+  }
+  .chip.on{background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(54,209,196,.18));border-color:rgba(124,92,255,.5)}
+  .params{margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+  .params .row{display:flex;justify-content:space-between;padding:8px 0;font-size:12.5px;border-bottom:1px solid var(--line)}
+  .params .row:last-child{border:none}
+  .params .row .k{color:var(--muted)}
+  .params .row .v{color:var(--text)}
+  .gen-btn{
+    margin-top:auto;height:46px;border-radius:14px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px;
+  }
+
+  /* ===== 屏 3：AI 生成中 ===== */
+  .gen-stage{padding:14px;height:100%;display:flex;flex-direction:column;gap:12px}
+  .gen-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .gen-title .pulse{
+    width:10px;height:10px;border-radius:50%;background:var(--accent-2);
+    box-shadow:0 0 0 0 rgba(54,209,196,.6);animation:pulse 1.4s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(54,209,196,.6)}
+    70%{box-shadow:0 0 0 12px rgba(54,209,196,0)}
+    100%{box-shadow:0 0 0 0 rgba(54,209,196,0)}
+  }
+  .agent-list{display:flex;flex-direction:column;gap:8px}
+  .agent{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    display:flex;align-items:center;gap:10px;font-size:12.5px;
+  }
+  .agent .ic{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .agent.done .ic{background:rgba(91,227,154,.15);color:var(--ok)}
+  .agent.run .ic{background:rgba(54,209,196,.15);color:var(--accent-2)}
+  .agent.wait .ic{background:var(--panel-2);color:var(--muted)}
+  .agent .nm{font-weight:600;flex:1}
+  .agent .st{font-size:11px;color:var(--muted)}
+  .agent.done .st{color:var(--ok)}
+  .agent.run .st{color:var(--accent-2)}
+  .stream-box{
+    flex:1;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    padding:12px;font-size:12.5px;line-height:1.7;color:#cdd4e8;overflow:hidden;
+  }
+  .stream-box .ln{display:block;margin-bottom:6px}
+  .stream-box .h{color:var(--accent-2);font-weight:600}
+  .cursor{display:inline-block;width:6px;height:14px;background:var(--accent-2);vertical-align:-3px;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:0}}
+
+  /* ===== 屏 4：大纲确认 ===== */
+  .outline{padding:14px;height:100%;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+  .outline h2{margin:4px 0 0;font-size:16px}
+  .outline .meta{font-size:11.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+  .outline .meta span{padding:2px 8px;background:var(--panel);border-radius:10px;border:1px solid var(--line)}
+  .ch{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;
+    position:relative;
+  }
+  .ch .num{
+    position:absolute;left:10px;top:-9px;background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:#fff;font-size:11px;padding:2px 8px;border-radius:8px;font-weight:700;
+  }
+  .ch h4{margin:6px 0 4px;font-size:13.5px}
+  .ch p{margin:0;font-size:11.5px;color:#b6bdd1;line-height:1.6}
+  .ch .tags{margin-top:6px;display:flex;gap:5px;flex-wrap:wrap}
+  .ch .tags span{font-size:10.5px;padding:2px 7px;background:var(--panel-2);border-radius:8px;color:var(--muted)}
+  .out-btns{display:flex;gap:8px;margin-top:6px}
+  .out-btns .b{flex:1;height:40px;border-radius:12px;font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+  .out-btns .b1{background:var(--panel);border:1px solid var(--line);color:var(--text)}
+  .out-btns .b2{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+
+  /* ===== 屏 5：编辑器 ===== */
+  .preview{
+    position:absolute;top:78px;left:0;right:0;height:300px;
+    background:
+      radial-gradient(500px 130px at 50% 100%, rgba(124,92,255,.18), transparent 70%),
+      linear-gradient(180deg,#1a1f30 0%,#0d1018 100%);
+    overflow:hidden;
+  }
+  .floor{
+    position:absolute;left:-20%;right:-20%;bottom:0;height:50px;
+    background:linear-gradient(180deg, rgba(124,92,255,.15), transparent);
+    transform:perspective(300px) rotateX(60deg);transform-origin:center top;
+    border-top:1px solid rgba(124,92,255,.3);
+  }
+  .char{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);width:100px;height:200px;filter:drop-shadow(0 14px 22px rgba(124,92,255,.4))}
+  .char .head{position:absolute;left:50%;top:0;transform:translateX(-50%);width:60px;height:68px;border-radius:46% 46% 50% 50%;background:linear-gradient(180deg,#ffd9c4,#f8b89a)}
+  .char .hair{position:absolute;left:50%;top:-4px;transform:translateX(-50%);width:72px;height:55px;border-radius:50% 50% 40% 40%;background:linear-gradient(180deg,#3a2a1f,#1f1611)}
+  .char .eye{position:absolute;width:6px;height:7px;border-radius:50%;background:#1d1d2c;top:34px}
+  .char .eye.l{left:22px}.char .eye.r{right:22px}
+  .char .mouth{position:absolute;left:50%;top:48px;transform:translateX(-50%);width:14px;height:5px;border-radius:0 0 12px 12px;background:#c9594d}
+  .char .body{position:absolute;left:50%;top:60px;transform:translateX(-50%);width:88px;height:108px;border-radius:48px 48px 22px 22px;background:linear-gradient(180deg,#7c5cff,#4d36b8)}
+  .char .collar{position:absolute;left:50%;top:60px;transform:translateX(-50%);width:42px;height:10px;background:#fff;border-radius:0 0 14px 14px;opacity:.9}
+  .char .arm{position:absolute;top:66px;width:18px;height:88px;background:linear-gradient(180deg,#7c5cff,#4d36b8);border-radius:10px}
+  .char .arm.l{left:4px;transform:rotate(8deg)}
+  .char .arm.r{right:4px;transform:rotate(-8deg)}
+  .char .legs{position:absolute;left:50%;top:160px;transform:translateX(-50%);width:66px;height:42px;background:#2c3247;border-radius:10px 10px 4px 4px}
+  .name-tag{position:absolute;top:10px;left:10px;padding:4px 8px;border-radius:12px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);font-size:10.5px;display:flex;align-items:center;gap:5px}
+  .name-tag .dot{width:5px;height:5px;border-radius:50%;background:var(--ok)}
+  .scene-info{position:absolute;top:10px;right:10px;display:flex;gap:5px}
+  .scene-info .chip{padding:3px 8px;border-radius:11px;font-size:10px;background:rgba(0,0,0,.45);backdrop-filter:blur(8px)}
+  .bubble{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(15,18,28,.78);backdrop-filter:blur(12px);border:1px solid rgba(124,92,255,.35);border-radius:14px;padding:9px 11px}
+  .bubble .speaker{font-size:10.5px;color:var(--accent-2);font-weight:600;margin-bottom:3px}
+  .bubble .text{font-size:12.5px;line-height:1.5}
+  .bubble .meta{display:flex;gap:5px;margin-top:5px;font-size:9.5px;color:var(--muted)}
+  .bubble .meta span{padding:1px 5px;background:#1f2334;border-radius:5px}
+
+  .timeline2{position:absolute;left:0;right:0;top:378px;height:62px;background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 8px;overflow:hidden}
+  .timeline2 .lab{font-size:10px;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between}
+  .timeline2 .lab b{color:var(--text)}
+  .track{display:flex;gap:5px;overflow-x:auto}
+  .track::-webkit-scrollbar{display:none}
+  .nd{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .nd .d{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--panel-2);border:1px solid var(--line);font-size:12px}
+  .nd.on .d{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;box-shadow:0 4px 10px rgba(124,92,255,.5)}
+  .nd .tg{font-size:9px;color:var(--muted)}
+  .nd.on .tg{color:var(--text)}
+
+  .tools2{position:absolute;left:0;right:0;top:440px;height:50px;display:flex;align-items:center;justify-content:space-around;background:var(--bg);border-bottom:1px solid var(--line)}
+  .tl{display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);font-size:10px}
+  .tl .ic{font-size:16px}
+  .tl.on{color:var(--accent-2)}
+
+  .chat2{position:absolute;left:0;right:0;bottom:0;height:96px;background:var(--bg);border-top:1px solid var(--line);padding:8px 10px 16px}
+  .qk{display:flex;gap:5px;margin-bottom:6px;overflow-x:auto}
+  .qk::-webkit-scrollbar{display:none}
+  .qk .q{flex:0 0 auto;padding:5px 9px;border-radius:11px;background:var(--panel);border:1px solid var(--line);font-size:10.5px;color:var(--text)}
+  .qk .q.p{background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(54,209,196,.18));border-color:rgba(124,92,255,.5)}
+  .ir{display:flex;align-items:center;gap:6px}
+  .ir .in{flex:1;height:34px;border-radius:17px;background:var(--panel);border:1px solid var(--line);padding:0 12px;display:flex;align-items:center;font-size:11.5px;color:var(--muted)}
+  .ir .in .at{color:var(--accent);margin-right:3px}
+  .ir .mc,.ir .sd{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px}
+  .ir .mc{background:var(--panel);border:1px solid var(--line)}
+  .ir .sd{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+
+  /* ===== 屏 6：总链路预览（剧情图） ===== */
+  .graph-page{padding:14px;height:100%;display:flex;flex-direction:column;gap:10px}
+  .graph-head{display:flex;justify-content:space-between;align-items:center}
+  .graph-head h2{margin:0;font-size:15px}
+  .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px;font-size:11px}
+  .seg .s{padding:5px 10px;border-radius:8px;color:var(--muted)}
+  .seg .s.on{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff}
+  .graph{
+    flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    position:relative;overflow:hidden;
+  }
+  .gnode{
+    position:absolute;padding:6px 10px;border-radius:10px;font-size:10.5px;font-weight:600;
+    background:var(--panel-2);border:1px solid var(--line);white-space:nowrap;
+    box-shadow:0 6px 14px rgba(0,0,0,.3);
+  }
+  .gnode.start{background:linear-gradient(135deg,var(--accent-2),#5be39a);color:#0b0d12;border:none}
+  .gnode.choice{background:linear-gradient(135deg,#ffc857,#ff7a59);color:#0b0d12;border:none}
+  .gnode.end{background:linear-gradient(135deg,#ff7ab6,#7c5cff);color:#fff;border:none}
+  .gnode.cur{outline:2px solid var(--accent);outline-offset:2px}
+  svg.lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+  .legend2{display:flex;gap:8px;font-size:10px;color:var(--muted);flex-wrap:wrap}
+  .legend2 i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:middle}
+  .legend2 .a{background:linear-gradient(135deg,var(--accent-2),#5be39a)}
+  .legend2 .b{background:var(--panel-2);border:1px solid var(--line)}
+  .legend2 .c{background:linear-gradient(135deg,#ffc857,#ff7a59)}
+  .legend2 .d{background:linear-gradient(135deg,#ff7ab6,#7c5cff)}
+
+  /* ===== 屏 7：分线路预览（试玩单条线） ===== */
+  .branch-pick{padding:14px;display:flex;flex-direction:column;gap:10px}
+  .branch-pick h2{margin:0;font-size:15px}
+  .branch-pick .desc{font-size:11.5px;color:var(--muted)}
+  .br{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .br.on{border-color:rgba(124,92,255,.6);background:linear-gradient(135deg,rgba(124,92,255,.16),rgba(54,209,196,.1))}
+  .br .nm{font-size:13px;font-weight:600}
+  .br .me{font-size:10.5px;color:var(--muted);margin-top:2px;display:flex;gap:6px}
+  .br .me span{padding:1px 6px;background:var(--panel-2);border-radius:6px}
+  .br .pick{padding:6px 10px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-size:11px;font-weight:600}
+
+  .play-stage{
+    position:absolute;top:78px;left:0;right:0;bottom:0;
+    background:linear-gradient(180deg,#0e1322 0%,#06080f 100%);
+    display:flex;flex-direction:column;
+  }
+  .play-3d{
+    flex:1;position:relative;overflow:hidden;
+    background:radial-gradient(400px 100px at 50% 100%, rgba(255,122,182,.18),transparent 70%);
+  }
+  .play-progress{
+    position:absolute;left:10px;right:10px;top:8px;height:4px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;
+  }
+  .play-progress i{display:block;height:100%;width:32%;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:4px}
+  .play-route{
+    position:absolute;left:10px;top:18px;font-size:10.5px;color:var(--muted);
+    padding:3px 8px;background:rgba(0,0,0,.4);border-radius:10px;backdrop-filter:blur(8px);
+  }
+  .play-route b{color:var(--gold)}
+  .play-bubble{
+    position:absolute;left:10px;right:10px;bottom:78px;
+    background:rgba(0,0,0,.6);backdrop-filter:blur(10px);border-radius:14px;padding:11px;
+    border:1px solid rgba(255,255,255,.1);
+  }
+  .play-bubble .nm{font-size:11px;color:var(--gold);font-weight:700;margin-bottom:3px}
+  .play-bubble .tx{font-size:13px;line-height:1.5}
+  .play-options{
+    position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px;
+  }
+  .play-options .o{
+    padding:9px 12px;border-radius:11px;font-size:12px;font-weight:600;
+    background:rgba(124,92,255,.18);border:1px solid rgba(124,92,255,.5);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  .play-options .o b{color:var(--accent-2);font-size:10.5px}
+  .play-ctrl{
+    position:absolute;top:8px;right:10px;display:flex;gap:5px;
+  }
+  .play-ctrl .b{width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.4);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff}
+
+  .char.pink .body{background:linear-gradient(180deg,#ff7ab6,#a14b86)}
+  .char.pink .arm{background:linear-gradient(180deg,#ff7ab6,#a14b86)}
+
+  /* ===== 屏 8：发布 ===== */
+  .pub{padding:14px;display:flex;flex-direction:column;gap:10px;height:100%}
+  .pub h2{margin:4px 0;font-size:16px}
+  .cover{
+    height:160px;border-radius:16px;
+    background:
+      radial-gradient(200px 80px at 30% 30%, rgba(255,122,182,.4),transparent 60%),
+      radial-gradient(200px 80px at 70% 80%, rgba(54,209,196,.4),transparent 60%),
+      linear-gradient(135deg,#1d1340,#0a3a3a);
+    border:1px solid var(--line);position:relative;overflow:hidden;
+    display:flex;align-items:flex-end;padding:10px;
+  }
+  .cover .ttl{font-size:14px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .cover .ed{position:absolute;top:8px;right:8px;padding:4px 8px;background:rgba(0,0,0,.5);border-radius:8px;font-size:10.5px;backdrop-filter:blur(6px)}
+  .cover .play-i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;font-size:18px}
+  .field{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .field .lb{font-size:11px;color:var(--muted);margin-bottom:4px}
+  .field .vl{font-size:13px}
+  .check-row{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    display:flex;flex-direction:column;gap:7px;font-size:12px;
+  }
+  .check-row .ck{display:flex;align-items:center;gap:8px;color:#cdd4e8}
+  .check-row .ck .ic{width:18px;height:18px;border-radius:50%;background:rgba(91,227,154,.18);color:var(--ok);font-size:11px;display:flex;align-items:center;justify-content:center}
+  .pub-btn-big{margin-top:auto;height:46px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+
+  /* 角色摆动 */
+  .sway{animation:sway 3.4s ease-in-out infinite}
+  @keyframes sway{
+    0%,100%{transform:translateX(-50%) rotate(-1.5deg)}
+    50%{transform:translateX(-50%) rotate(1.5deg)}
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>3D AVG Vibecoding · 全流程交互原型</h1>
+    <div class="sub">基于 <b style="color:#fff">Unity 3D</b> 引擎运行时 · 抖音端发布 · 8 屏全流程</div>
+  </div>
+  <div class="legend">
+    <div><b>路径</b>新建 → Prompt → AI 生成 → 大纲 → 编辑 → 总览 → 试玩 → 发布</div>
+  </div>
+</div>
+
+<div class="flow">
+
+  <!-- ============== 屏 1：项目入口 ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">1</div> <b>创作起点</b> · 新建项目</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">≡</div><div class="ttl">我的作品</div></div>
+        <div class="right"><div class="icon-btn">🔔</div><div class="icon-btn">👤</div></div>
+      </div>
+      <div class="body">
+        <div class="hero">
+          <div class="greet">下午好，作者～</div>
+          <h2>来创作一个<br/><span>3D 文字游戏</span> 吧</h2>
+        </div>
+        <div class="new-card">
+          <div class="ic">✨</div>
+          <div>
+            <div class="t">+ 一句话开新项目</div>
+            <div class="s">输入想法，AI 生成可玩剧情</div>
+          </div>
+        </div>
+        <div class="section-t"><span>最近编辑</span><span style="color:var(--accent-2)">查看全部 ›</span></div>
+        <div class="proj-list">
+          <div class="proj">
+            <div class="cover">🌃</div>
+            <div class="info">
+              <div class="nm">深夜便利店</div>
+              <div class="me"><span>🌿 都市治愈</span><span>3 章 · 已发布</span></div>
+            </div>
+            <div class="more">⋯</div>
+          </div>
+          <div class="proj b2">
+            <div class="cover">🏫</div>
+            <div class="info">
+              <div class="nm">同桌的她</div>
+              <div class="me"><span>📚 校园</span><span>5 章 · 编辑中</span></div>
+            </div>
+            <div class="more">⋯</div>
+          </div>
+          <div class="proj b3">
+            <div class="cover">⚔️</div>
+            <div class="info">
+              <div class="nm">长安诡事录</div>
+              <div class="me"><span>🐉 古风悬疑</span><span>1 章 · 草稿</span></div>
+            </div>
+            <div class="more">⋯</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">从首页点击「+ 一句话开新项目」进入创作流。展示已有作品和发布状态。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 2：一句话 Prompt ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">2</div> <b>一句话 Prompt</b> · 输入剧情意图</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">新建作品</div></div>
+        <div class="right"><div class="icon-btn">？</div></div>
+      </div>
+      <div class="body">
+        <div class="prompt-wrap">
+          <h2>说说你的故事…</h2>
+          <div class="lead">一句话也行。AI 会替你扩写成完整剧情。</div>
+          <div class="input-area">
+            <div class="typed">深夜的 24 小时便利店，</div>
+            <div class="typed">店员是一个安静温柔的女生，</div>
+            <div class="typed">每个走进来的客人都带着<br/>一个小小的烦恼。</div>
+          </div>
+          <div class="chips">
+            <div class="chip on">都市</div>
+            <div class="chip on">治愈</div>
+            <div class="chip">恋爱</div>
+            <div class="chip">悬疑</div>
+            <div class="chip">古风</div>
+            <div class="chip">奇幻</div>
+          </div>
+          <div class="params">
+            <div class="row"><span class="k">主角形象</span><span class="v">温柔便利店女生 ›</span></div>
+            <div class="row"><span class="k">章节规模</span><span class="v">3 章 · 中等 ›</span></div>
+            <div class="row"><span class="k">分支密度</span><span class="v">中等（每章 2 选项） ›</span></div>
+          </div>
+          <div class="gen-btn">✨ 生成剧情草稿</div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">用户输入一句话灵感，附带风格 chip 和基础参数（章节数 / 分支密度）。点击生成 → 进入 Agent 编排。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 3：AI 生成中 ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">3</div> <b>AI 改编生成</b> · Agent 协同</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">AI 创作中</div></div>
+        <div class="right"><div class="icon-btn">⏸</div></div>
+      </div>
+      <div class="body">
+        <div class="gen-stage">
+          <div class="gen-title"><span class="pulse"></span> 正在为你创作《深夜便利店》</div>
+          <div class="agent-list">
+            <div class="agent done">
+              <div class="ic">✓</div>
+              <div class="nm">Director · 大纲规划</div>
+              <div class="st">3 章 · 7 分支</div>
+            </div>
+            <div class="agent done">
+              <div class="ic">✓</div>
+              <div class="nm">Story · 剧情对白</div>
+              <div class="st">已生成 24 段</div>
+            </div>
+            <div class="agent run">
+              <div class="ic">◐</div>
+              <div class="nm">Scene · 3D 场景搭建</div>
+              <div class="st">便利店 · 加载中…</div>
+            </div>
+            <div class="agent run">
+              <div class="ic">◐</div>
+              <div class="nm">Asset · 角色 / 资源</div>
+              <div class="st">林夏角色 · 60%</div>
+            </div>
+            <div class="agent wait">
+              <div class="ic">○</div>
+              <div class="nm">Camera · 镜头编排</div>
+              <div class="st">等待中</div>
+            </div>
+          </div>
+          <div class="stream-box">
+            <span class="ln h">📖 第一章：相遇</span>
+            <span class="ln">凌晨 02:14，便利店的门铃叮咚响起。</span>
+            <span class="ln">一个西装男人疲惫地走进来，</span>
+            <span class="ln">在饮料区前发了很久的呆。</span>
+            <span class="ln h">💬 林夏：</span>
+            <span class="ln">「需要帮您推荐吗？我们有刚到的<span class="cursor"></span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">多 Agent 并行：Director 拆任务，Story 流式输出文本，Scene/Asset 同时构建 3D 资源；用户可看到实时进度。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 4：大纲确认 ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">4</div> <b>大纲确认</b> · 接受 / 重生 / 微调</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">剧情大纲</div></div>
+        <div class="right"><div class="icon-btn">🔄</div></div>
+      </div>
+      <div class="body">
+        <div class="outline">
+          <h2>《深夜便利店》</h2>
+          <div class="meta"><span>都市</span><span>治愈</span><span>3 章</span><span>7 分支</span><span>2 结局</span></div>
+
+          <div class="ch">
+            <div class="num">第 1 章</div>
+            <h4>相遇·西装男人的迷茫</h4>
+            <p>凌晨两点，第一位客人到来。林夏需要在「主动询问」与「保持距离」之间选择。</p>
+            <div class="tags"><span>💬 12 段</span><span>❓ 2 选项</span><span>🎬 5 镜头</span></div>
+          </div>
+
+          <div class="ch">
+            <div class="num">第 2 章</div>
+            <h4>夜雨·哭泣的女孩</h4>
+            <p>暴雨夜，一个浑身湿透的高中女生进店避雨。林夏的好感度决定后续剧情走向。</p>
+            <div class="tags"><span>💬 18 段</span><span>❓ 3 选项</span><span>🌿 分支</span></div>
+          </div>
+
+          <div class="ch">
+            <div class="num">第 3 章</div>
+            <h4>清晨·林夏的故事</h4>
+            <p>天快亮了，最后一位客人离开。林夏望着空荡的店，回忆起自己来这里的原因。</p>
+            <div class="tags"><span>💬 15 段</span><span>❓ 2 选项</span><span>🎭 双结局</span></div>
+          </div>
+
+          <div class="out-btns">
+            <div class="b b1">🔄 重新生成</div>
+            <div class="b b2">✓ 进入编辑</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">用卡片化呈现 AI 产出的剧情结构。可重生（整体改）、点章节微调，确认后进入可视化编辑器。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 5：手机端编辑器 ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">5</div> <b>手机端编辑</b> · 3D 预览 + Chat</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">深夜便利店 ▼</div></div>
+        <div class="right"><div class="icon-btn">↶</div><div class="icon-btn">↷</div><button class="pub-btn">发布</button></div>
+      </div>
+
+      <div class="preview">
+        <div class="floor"></div>
+        <div class="char sway">
+          <div class="hair"></div>
+          <div class="head"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
+          <div class="collar"></div>
+          <div class="body"></div>
+          <div class="arm l"></div><div class="arm r"></div>
+          <div class="legs"></div>
+        </div>
+        <div class="name-tag"><span class="dot"></span> 林夏 · 微笑</div>
+        <div class="scene-info"><div class="chip">🎬 中景</div><div class="chip">🌙 便利店·夜</div></div>
+        <div class="bubble">
+          <div class="speaker">💬 林夏</div>
+          <div class="text">欢迎光临，今天也辛苦啦……</div>
+          <div class="meta"><span>😊 微笑</span><span>🎙 已配音</span><span>#n2</span></div>
+        </div>
+      </div>
+
+      <div class="timeline2">
+        <div class="lab"><span>剧情时间轴</span><b>第 1 章 · 相遇</b></div>
+        <div class="track">
+          <div class="nd"><div class="d">🎬</div><div class="tg">镜头</div></div>
+          <div class="nd on"><div class="d">💬</div><div class="tg">对白</div></div>
+          <div class="nd"><div class="d">📖</div><div class="tg">旁白</div></div>
+          <div class="nd"><div class="d">❓</div><div class="tg">选项</div></div>
+          <div class="nd"><div class="d">💬</div><div class="tg">对白</div></div>
+          <div class="nd"><div class="d">🌿</div><div class="tg">分支</div></div>
+          <div class="nd"><div class="d">⚡</div><div class="tg">动作</div></div>
+        </div>
+      </div>
+
+      <div class="tools2">
+        <div class="tl"><div class="ic">🧍</div>角色</div>
+        <div class="tl"><div class="ic">🏞️</div>场景</div>
+        <div class="tl"><div class="ic">🎥</div>镜头</div>
+        <div class="tl on"><div class="ic">💭</div>对白</div>
+        <div class="tl"><div class="ic">✨</div>AI</div>
+      </div>
+
+      <div class="chat2">
+        <div class="qk">
+          <div class="q p">✨ 改这句</div>
+          <div class="q">/续写</div>
+          <div class="q">/分支</div>
+          <div class="q">@林夏</div>
+        </div>
+        <div class="ir">
+          <div class="in"><span class="at">@</span>说说想怎么改…</div>
+          <div class="mc">🎤</div>
+          <div class="sd">↑</div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">3D 预览 + 时间轴 + 工具条 + Chat 输入。点角色/对白可编辑，点 chip 用 AI 改写。Unity 引擎实时渲染。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 6：总链路预览（剧情图） ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">6</div> <b>总链路预览</b> · 剧情图全景</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">剧情总览</div></div>
+        <div class="right"><div class="icon-btn">⤢</div></div>
+      </div>
+      <div class="body">
+        <div class="graph-page">
+          <div class="graph-head">
+            <h2>剧情结构图</h2>
+            <div class="seg">
+              <div class="s on">总览</div>
+              <div class="s">分线</div>
+              <div class="s">变量</div>
+            </div>
+          </div>
+          <div class="graph" id="graph">
+            <svg class="lines" viewBox="0 0 280 380" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="lg" x1="0" x2="1">
+                  <stop offset="0" stop-color="#7c5cff" stop-opacity=".7"/>
+                  <stop offset="1" stop-color="#36d1c4" stop-opacity=".7"/>
+                </linearGradient>
+              </defs>
+              <!-- start -> ch1 -->
+              <path d="M140 28 C 140 50, 140 60, 140 78" stroke="url(#lg)" stroke-width="2" fill="none"/>
+              <!-- ch1 -> choice1 -->
+              <path d="M140 102 C 140 120, 140 130, 140 148" stroke="url(#lg)" stroke-width="2" fill="none"/>
+              <!-- choice1 -> A / B -->
+              <path d="M140 168 C 140 186, 70 186, 70 208" stroke="url(#lg)" stroke-width="2" fill="none"/>
+              <path d="M140 168 C 140 186, 210 186, 210 208" stroke="url(#lg)" stroke-width="2" fill="none"/>
+              <!-- A -> ch2 / B -> ch2 -->
+              <path d="M70 232 C 70 252, 140 252, 140 268" stroke="url(#lg)" stroke-width="2" fill="none"/>
+              <path d="M210 232 C 210 252, 140 252, 140 268" stroke="url(#lg)" stroke-width="2" fill="none"/>
+              <!-- ch2 -> end1 / end2 -->
+              <path d="M140 292 C 140 318, 80 320, 80 338" stroke="#ff7ab6" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+              <path d="M140 292 C 140 318, 200 320, 200 338" stroke="#36d1c4" stroke-width="2" fill="none" stroke-dasharray="4 3"/>
+            </svg>
+
+            <div class="gnode start" style="left:50%;top:8px;transform:translateX(-50%)">▶ 开始</div>
+            <div class="gnode cur" style="left:50%;top:78px;transform:translateX(-50%)">📖 第 1 章 · 相遇</div>
+            <div class="gnode choice" style="left:50%;top:148px;transform:translateX(-50%)">❓ 主动询问？</div>
+            <div class="gnode" style="left:25px;top:208px">A · 主动</div>
+            <div class="gnode" style="left:170px;top:208px">B · 沉默</div>
+            <div class="gnode" style="left:50%;top:268px;transform:translateX(-50%)">📖 第 2 章 · 夜雨</div>
+            <div class="gnode end" style="left:25px;top:338px">🌧 BE · 错过</div>
+            <div class="gnode end" style="left:155px;top:338px">🌅 GE · 黎明</div>
+          </div>
+          <div class="legend2">
+            <span><i class="a"></i>开始</span>
+            <span><i class="b"></i>章节</span>
+            <span><i class="c"></i>选项</span>
+            <span><i class="d"></i>结局</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">总览整个剧情拓扑：章节 / 选项 / 分支 / 结局。当前节点高亮，点节点跳到对应编辑帧。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 7：分线路预览（试玩） ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">7</div> <b>分线试玩</b> · 单条剧情路径走查</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">分线试玩</div></div>
+        <div class="right"><div class="icon-btn">⚙</div></div>
+      </div>
+
+      <div class="play-stage">
+        <div class="play-3d">
+          <div class="play-progress"><i></i></div>
+          <div class="play-route">线路：<b>主动 → 黎明 GE</b> · 进度 32%</div>
+          <div class="play-ctrl">
+            <div class="b">⏸</div>
+            <div class="b">↻</div>
+            <div class="b">×</div>
+          </div>
+
+          <div class="floor" style="bottom:160px"></div>
+          <div class="char pink sway" style="bottom:160px">
+            <div class="hair" style="background:linear-gradient(180deg,#5a3a3a,#2a1a1a)"></div>
+            <div class="head"><div class="eye l"></div><div class="eye r"></div><div class="mouth"></div></div>
+            <div class="collar"></div>
+            <div class="body"></div>
+            <div class="arm l"></div><div class="arm r"></div>
+            <div class="legs"></div>
+          </div>
+
+          <div class="play-bubble">
+            <div class="nm">林夏</div>
+            <div class="tx">外面雨好大……要不在店里再坐会儿吧？反正我也是一个人。</div>
+          </div>
+
+          <div class="play-options">
+            <div class="o">A. 我陪你到雨停 <b>+ 好感度</b></div>
+            <div class="o">B. 我得走了 <b>BE 路线</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">选定一条线路（如"主动→GE"），全屏试玩当前线的剧情。可暂停 / 重置 / 返回。验证单线节奏。</div>
+  </div>
+
+  <div class="arrow">→</div>
+
+  <!-- ============== 屏 8：发布 ============== -->
+  <div class="step">
+    <div class="num"><div class="badge">8</div> <b>一键发布</b> · 投稿到抖音</div>
+    <div class="phone">
+      <div class="notch"></div>
+      <div class="sys"><span>9:41</span><div class="right"><span>📶</span><span class="battery"></span></div></div>
+      <div class="topbar">
+        <div class="left"><div class="icon-btn">←</div><div class="ttl">发布作品</div></div>
+        <div class="right"><div class="icon-btn">？</div></div>
+      </div>
+
+      <div class="body">
+        <div class="pub">
+          <div class="cover">
+            <div class="ed">✏️ 编辑封面</div>
+            <div class="play-i">▶</div>
+            <div class="ttl">深夜便利店 · 一杯热咖啡的温柔</div>
+          </div>
+          <div class="field">
+            <div class="lb">标题</div>
+            <div class="vl">深夜便利店：当 24h 灯光遇见你的故事</div>
+          </div>
+          <div class="field">
+            <div class="lb">简介 · AI 已生成</div>
+            <div class="vl" style="color:#cdd4e8;font-size:12.5px;line-height:1.6">凌晨两点，每一个走进便利店的客人都带着一段心事。陪林夏度过这个夜晚，倾听 4 个温柔的故事。</div>
+          </div>
+          <div class="field">
+            <div class="lb">话题</div>
+            <div class="vl" style="display:flex;gap:6px;flex-wrap:wrap">
+              <span style="color:var(--accent-2)">#3D文字游戏</span>
+              <span style="color:var(--accent-2)">#深夜治愈</span>
+              <span style="color:var(--accent-2)">#AI共创</span>
+            </div>
+          </div>
+          <div class="check-row">
+            <div class="ck"><div class="ic">✓</div> 包体大小 3.2MB · 符合小游戏规范</div>
+            <div class="ck"><div class="ic">✓</div> 内容已通过合规预检</div>
+            <div class="ck"><div class="ic">✓</div> Unity 构建产物已就绪</div>
+          </div>
+          <div class="pub-btn-big">🚀 发布到抖音</div>
+        </div>
+      </div>
+    </div>
+    <div class="desc">自动生成封面 / 标题 / 简介 / 话题，做合规预检 + 包体校验，一键投稿到抖音 App，玩家点开即玩。</div>
+  </div>
+
+</div>
+
+</body>
+</html>
