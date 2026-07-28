@@ -1,0 +1,1483 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>生日愿望吹蜡烛 Unity 演示</title>
+    <style>
+      :root {
+        --night: #070412;
+        --ink: #16092b;
+        --violet: #35166b;
+        --gold: #ffd36a;
+        --flame: #ff8b3d;
+        --pink: #ff5b86;
+        --blue: #7ee8ff;
+        --paper: rgba(255, 255, 255, 0.95);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        background:
+          radial-gradient(circle at 24% 12%, rgba(255, 211, 106, 0.18), transparent 28%),
+          radial-gradient(circle at 76% 84%, rgba(126, 232, 255, 0.15), transparent 32%),
+          var(--night);
+        color: white;
+        font-family:
+          "PingFang SC",
+          "Hiragino Sans GB",
+          "Microsoft YaHei",
+          sans-serif;
+        overflow: hidden;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      .page {
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 18px;
+      }
+
+      .phone {
+        position: relative;
+        width: min(100vw - 28px, calc((100vh - 28px) * 9 / 16), 430px);
+        aspect-ratio: 9 / 16;
+        overflow: hidden;
+        border-radius: 34px;
+        background:
+          radial-gradient(circle at 50% 18%, rgba(255, 239, 166, 0.44), transparent 18%),
+          radial-gradient(circle at 50% 73%, rgba(255, 91, 134, 0.24), transparent 30%),
+          linear-gradient(180deg, #36136d 0%, #140831 54%, #080419 100%);
+        box-shadow:
+          0 28px 86px rgba(0, 0, 0, 0.48),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+      }
+
+      .phone::before {
+        content: "";
+        position: absolute;
+        inset: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 28px;
+        pointer-events: none;
+        transition: opacity 0.45s ease;
+        z-index: 3;
+      }
+
+      .phone.phase-blowReady::before {
+        opacity: 0;
+      }
+
+      .phone::after {
+        content: "";
+        position: absolute;
+        left: -12%;
+        right: -12%;
+        bottom: -8%;
+        height: 33%;
+        background: radial-gradient(ellipse at center, #3b1b53 0, #160820 68%);
+        z-index: 0;
+      }
+
+      .stage-light {
+        position: absolute;
+        top: -16%;
+        width: 48%;
+        height: 58%;
+        background: linear-gradient(180deg, rgba(255, 227, 130, 0.28), transparent);
+        opacity: 0.82;
+        z-index: 0;
+        transform-origin: top center;
+      }
+
+      .stage-light.left {
+        left: 2%;
+        transform: rotate(18deg);
+      }
+
+      .stage-light.right {
+        right: 2%;
+        transform: rotate(-18deg);
+      }
+
+      .stars span {
+        position: absolute;
+        width: 5px;
+        height: 5px;
+        border-radius: 999px;
+        background: white;
+        box-shadow: 0 0 12px rgba(255, 255, 255, 0.82);
+        animation: twinkle 2.4s ease-in-out infinite;
+        z-index: 2;
+      }
+
+      .stars span:nth-child(1) {
+        left: 16%;
+        top: 17%;
+      }
+
+      .stars span:nth-child(2) {
+        left: 76%;
+        top: 14%;
+        animation-delay: -0.6s;
+      }
+
+      .stars span:nth-child(3) {
+        left: 84%;
+        top: 36%;
+        animation-delay: -1.1s;
+      }
+
+      .stars span:nth-child(4) {
+        left: 10%;
+        top: 44%;
+        animation-delay: -1.5s;
+      }
+
+      .stars span:nth-child(5) {
+        left: 68%;
+        top: 26%;
+        animation-delay: -1.9s;
+      }
+
+      .scene {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 18%;
+        height: 50%;
+        z-index: 4;
+        transition:
+          transform 0.9s cubic-bezier(0.2, 0.82, 0.22, 1),
+          bottom 0.9s cubic-bezier(0.2, 0.82, 0.22, 1);
+      }
+
+      .scene.is-cake-focused {
+        bottom: 24%;
+        transform: translateY(3%) scale(1.08);
+      }
+
+      .unity-avatar {
+        position: absolute;
+        left: 50%;
+        bottom: 4%;
+        width: 142px;
+        height: 256px;
+        transform: translateX(-50%);
+        transform-origin: 50% 100%;
+        transition:
+          opacity 0.72s ease,
+          transform 0.9s cubic-bezier(0.2, 0.82, 0.22, 1);
+        animation: breathe 2.8s ease-in-out infinite;
+      }
+
+      .unity-avatar::before {
+        content: "Unity";
+        position: absolute;
+        left: 50%;
+        top: -72px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        color: rgba(255, 255, 255, 0.86);
+        background: rgba(126, 232, 255, 0.16);
+        border: 1px solid rgba(126, 232, 255, 0.24);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        transform: translateX(-50%);
+      }
+
+      .phase-cakeShot .unity-avatar,
+      .phase-candleCloseup .unity-avatar,
+      .phase-blowReady .unity-avatar,
+      .phase-candleOut .unity-avatar {
+        opacity: 0.1;
+        transform: translateX(-50%) translateY(8%) scale(0.58);
+      }
+
+      .phase-celebrate .unity-avatar {
+        opacity: 1;
+        transform: translateX(-50%) translateY(-2%) scale(0.96);
+        animation: celebrate 0.72s ease-in-out infinite;
+      }
+
+      .avatar-shadow {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: 132px;
+        height: 24px;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, 0.25);
+        filter: blur(4px);
+        transform: translateX(-50%);
+      }
+
+      .avatar-head {
+        position: absolute;
+        left: 50%;
+        top: 8px;
+        width: 90px;
+        height: 92px;
+        border-radius: 44% 44% 48% 48%;
+        background: linear-gradient(180deg, #ffd6b7 0%, #f5a77e 100%);
+        box-shadow: inset 0 -8px 18px rgba(180, 89, 65, 0.16);
+        transform: translateX(-50%);
+        z-index: 3;
+      }
+
+      .avatar-head::after {
+        content: "";
+        position: absolute;
+        left: 14px;
+        right: 14px;
+        bottom: 22px;
+        height: 12px;
+        border-radius: 999px;
+        background:
+          radial-gradient(circle at 0 50%, rgba(255, 92, 132, 0.52) 0 42%, transparent 44%),
+          radial-gradient(circle at 100% 50%, rgba(255, 92, 132, 0.52) 0 42%, transparent 44%);
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .is-head-reacting .avatar-head {
+        animation: headPat 0.54s ease-in-out;
+      }
+
+      .is-head-reacting .avatar-head::after {
+        animation: blush 1.15s ease-out both;
+      }
+
+      .hair {
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        top: -5px;
+        height: 34px;
+        border-radius: 46px 46px 22px 18px;
+        background: linear-gradient(135deg, #3b1d3e, #1d1028);
+      }
+
+      .hat {
+        position: absolute;
+        left: 50%;
+        top: -50px;
+        width: 0;
+        height: 0;
+        border-left: 21px solid transparent;
+        border-right: 21px solid transparent;
+        border-bottom: 58px solid var(--pink);
+        transform: translateX(-50%) rotate(-6deg);
+      }
+
+      .hat::after {
+        content: "";
+        position: absolute;
+        left: -7px;
+        top: 35px;
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        background: var(--gold);
+        box-shadow: 0 -22px 0 var(--blue);
+      }
+
+      .eye {
+        position: absolute;
+        top: 47px;
+        width: 8px;
+        height: 12px;
+        border-radius: 999px;
+        background: #23142e;
+      }
+
+      .eye.left {
+        left: 27px;
+      }
+
+      .eye.right {
+        right: 27px;
+      }
+
+      .mouth {
+        position: absolute;
+        left: 50%;
+        bottom: 19px;
+        width: 22px;
+        height: 10px;
+        border-bottom: 4px solid #ad4163;
+        border-radius: 0 0 22px 22px;
+        transform: translateX(-50%);
+      }
+
+      .phase-intro .mouth,
+      .phase-celebrate .mouth,
+      .has-reaction .mouth {
+        animation: talk 0.42s ease-in-out infinite;
+      }
+
+      .head-touch {
+        position: absolute;
+        left: 50%;
+        top: -54px;
+        z-index: 9;
+        width: 112px;
+        height: 150px;
+        border: 0;
+        border-radius: 58px 58px 46px 46px;
+        background: transparent;
+        cursor: pointer;
+        transform: translateX(-50%);
+        touch-action: manipulation;
+      }
+
+      .avatar-body {
+        position: absolute;
+        left: 50%;
+        top: 96px;
+        width: 86px;
+        height: 112px;
+        border-radius: 34px 34px 24px 24px;
+        background: linear-gradient(180deg, var(--blue) 0%, #4d7cff 100%);
+        transform: translateX(-50%);
+        z-index: 2;
+        box-shadow: inset 0 -12px 22px rgba(27, 66, 160, 0.22);
+      }
+
+      .avatar-body::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 12px;
+        width: 34px;
+        height: 24px;
+        border-radius: 0 0 20px 20px;
+        background: rgba(255, 255, 255, 0.94);
+        transform: translateX(-50%);
+      }
+
+      .arm {
+        position: absolute;
+        top: 20px;
+        width: 24px;
+        height: 82px;
+        border-radius: 18px;
+        background: linear-gradient(180deg, #ffd4b5, #f2a07c);
+        transform-origin: 50% 9%;
+        transition: transform 0.8s cubic-bezier(0.2, 0.82, 0.22, 1);
+      }
+
+      .arm.left {
+        left: -18px;
+        transform: rotate(16deg);
+      }
+
+      .arm.right {
+        right: -18px;
+        transform: rotate(-16deg);
+      }
+
+      .phase-pickCake .arm,
+      .phase-cakeShot .arm,
+      .phase-candleCloseup .arm,
+      .phase-blowReady .arm {
+        transform: rotate(0deg) translateY(14px);
+      }
+
+      .leg {
+        position: absolute;
+        bottom: -66px;
+        width: 24px;
+        height: 72px;
+        border-radius: 16px;
+        background: #2d2352;
+      }
+
+      .leg.left {
+        left: 16px;
+      }
+
+      .leg.right {
+        right: 16px;
+      }
+
+      .held-cake {
+        position: absolute;
+        left: 50%;
+        top: 164px;
+        width: 86px;
+        height: 54px;
+        transform: translateX(-50%) translateY(50px) scale(0.65);
+        opacity: 0;
+        transition:
+          opacity 0.5s ease,
+          transform 0.8s cubic-bezier(0.2, 0.82, 0.22, 1);
+        z-index: 4;
+      }
+
+      .phase-pickCake .held-cake,
+      .phase-cakeShot .held-cake,
+      .phase-candleCloseup .held-cake,
+      .phase-blowReady .held-cake {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+
+      .held-cake-top {
+        position: absolute;
+        left: 9px;
+        right: 9px;
+        top: 0;
+        height: 18px;
+        border-radius: 18px 18px 8px 8px;
+        background: #fff4d7;
+      }
+
+      .held-cake-base {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 14px;
+        height: 34px;
+        border-radius: 10px 10px 18px 18px;
+        background: linear-gradient(180deg, #ffb3c6, #ff6f9d);
+      }
+
+      .held-candle {
+        position: absolute;
+        left: 50%;
+        top: -20px;
+        width: 8px;
+        height: 26px;
+        border-radius: 4px;
+        background: repeating-linear-gradient(45deg, #fff, #fff 4px, #ff7da6 4px, #ff7da6 8px);
+        transform: translateX(-50%);
+      }
+
+      .speech {
+        position: absolute;
+        left: 88px;
+        top: 18px;
+        z-index: 8;
+        width: max-content;
+        max-width: 154px;
+        padding: 10px 13px;
+        border-radius: 18px 18px 18px 6px;
+        background: var(--paper);
+        color: #251333;
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1.35;
+        letter-spacing: -0.02em;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+        opacity: 0;
+        transform: translateY(8px) scale(0.92);
+        pointer-events: none;
+      }
+
+      .speech.is-visible {
+        animation: speechPop 0.28s cubic-bezier(0.2, 0.82, 0.22, 1) both;
+      }
+
+      .speech::after {
+        content: "";
+        position: absolute;
+        left: 8px;
+        bottom: -7px;
+        width: 15px;
+        height: 15px;
+        border-radius: 0 0 0 12px;
+        background: var(--paper);
+        transform: rotate(38deg);
+      }
+
+      .hearts {
+        position: absolute;
+        left: 92px;
+        top: -10px;
+        z-index: 7;
+        width: 56px;
+        height: 64px;
+        pointer-events: none;
+        opacity: 0;
+      }
+
+      .is-head-reacting .hearts {
+        opacity: 1;
+      }
+
+      .hearts span {
+        position: absolute;
+        left: 12px;
+        bottom: 0;
+        width: 18px;
+        height: 18px;
+        background: var(--pink);
+        transform: rotate(45deg);
+        animation: heartFloat 1.05s ease-out forwards;
+        box-shadow: 0 7px 14px rgba(255, 91, 134, 0.26);
+      }
+
+      .hearts span::before,
+      .hearts span::after {
+        content: "";
+        position: absolute;
+        width: inherit;
+        height: inherit;
+        border-radius: 999px;
+        background: inherit;
+      }
+
+      .hearts span::before {
+        left: -50%;
+        top: 0;
+      }
+
+      .hearts span::after {
+        left: 0;
+        top: -50%;
+      }
+
+      .hearts span:nth-child(2) {
+        left: 30px;
+        bottom: 8px;
+        width: 14px;
+        height: 14px;
+        background: var(--gold);
+        animation-delay: 0.1s;
+      }
+
+      .cake-closeup {
+        position: absolute;
+        left: 50%;
+        bottom: -2%;
+        width: 256px;
+        height: 230px;
+        opacity: 0;
+        transform: translateX(-50%) translateY(22%) scale(0.64);
+        transform-origin: center bottom;
+        transition:
+          opacity 0.62s ease,
+          transform 0.9s cubic-bezier(0.2, 0.82, 0.22, 1);
+        pointer-events: none;
+      }
+
+      .is-cake-focused .cake-closeup {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0) scale(1);
+      }
+
+      .phase-candleCloseup .cake-closeup,
+      .phase-blowReady .cake-closeup,
+      .phase-candleOut .cake-closeup,
+      .phase-celebrate .cake-closeup {
+        transform: translateX(-50%) translateY(-5%) scale(1.2);
+      }
+
+      .plate {
+        position: absolute;
+        left: 26px;
+        right: 26px;
+        bottom: 20px;
+        height: 28px;
+        border-radius: 50%;
+        background: linear-gradient(180deg, #f7f1ff, #b8a6ff);
+        box-shadow: 0 12px 34px rgba(0, 0, 0, 0.26);
+      }
+
+      .cake-base {
+        position: absolute;
+        left: 48px;
+        right: 48px;
+        bottom: 39px;
+        height: 86px;
+        border-radius: 20px 20px 30px 30px;
+        background: linear-gradient(180deg, #ffbad0 0%, #ff6f9d 46%, #d94f82 100%);
+        overflow: hidden;
+        box-shadow:
+          inset 0 -18px 24px rgba(142, 36, 86, 0.18),
+          0 14px 30px rgba(0, 0, 0, 0.22);
+      }
+
+      .cream {
+        position: absolute;
+        top: -14px;
+        width: 52px;
+        height: 34px;
+        border-radius: 0 0 26px 26px;
+        background: #fff3da;
+      }
+
+      .cream.left {
+        left: -4px;
+      }
+
+      .cream.center {
+        left: 52px;
+      }
+
+      .cream.right {
+        right: -4px;
+      }
+
+      .sprinkle {
+        position: absolute;
+        width: 18px;
+        height: 5px;
+        border-radius: 999px;
+      }
+
+      .sprinkle.one {
+        left: 28px;
+        top: 38px;
+        background: var(--gold);
+        transform: rotate(-22deg);
+      }
+
+      .sprinkle.two {
+        right: 32px;
+        top: 52px;
+        background: var(--blue);
+        transform: rotate(18deg);
+      }
+
+      .sprinkle.three {
+        left: 78px;
+        top: 64px;
+        background: white;
+        transform: rotate(8deg);
+      }
+
+      .candle {
+        position: absolute;
+        left: 50%;
+        bottom: 124px;
+        width: 38px;
+        height: 86px;
+        transform: translateX(-50%);
+      }
+
+      .stick {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: 15px;
+        height: 58px;
+        border-radius: 8px;
+        background: repeating-linear-gradient(45deg, #fff, #fff 7px, #ff6f9d 7px, #ff6f9d 14px);
+        transform: translateX(-50%);
+        box-shadow: inset 0 -8px 10px rgba(0, 0, 0, 0.12);
+      }
+
+      .flame {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        width: 30px;
+        height: 40px;
+        border-radius: 54% 46% 42% 48%;
+        background:
+          radial-gradient(circle at 50% 62%, #fff6a8 0 18%, transparent 19%),
+          linear-gradient(180deg, #fff18c 0%, var(--flame) 52%, #ff4a2c 100%);
+        filter: drop-shadow(0 0 16px rgba(255, 141, 61, 0.95));
+        transform: translateX(-50%);
+        transform-origin: 50% 86%;
+        animation:
+          flameFlicker 0.34s ease-in-out infinite alternate,
+          flameLean 1.2s ease-in-out infinite;
+      }
+
+      .smoke {
+        position: absolute;
+        left: 50%;
+        top: 8px;
+        width: 34px;
+        height: 56px;
+        border-left: 5px solid rgba(255, 255, 255, 0.62);
+        border-radius: 50%;
+        opacity: 0;
+        transform: translateX(-40%) translateY(10px) rotate(14deg);
+      }
+
+      .phase-candleOut .smoke,
+      .phase-celebrate .smoke {
+        animation: smokeRise 1.4s ease-out forwards;
+      }
+
+      .controls {
+        position: absolute;
+        left: 18px;
+        right: 18px;
+        bottom: 28px;
+        z-index: 12;
+        min-height: 76px;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+      }
+
+      .action {
+        min-width: 172px;
+        border: 0;
+        border-radius: 999px;
+        padding: 15px 28px;
+        color: #321135;
+        background: linear-gradient(180deg, #fff3be, var(--gold));
+        font-size: 16px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        box-shadow:
+          0 18px 42px rgba(255, 211, 106, 0.28),
+          inset 0 1px 0 rgba(255, 255, 255, 0.75);
+        cursor: pointer;
+        pointer-events: auto;
+        transition:
+          transform 0.16s ease,
+          filter 0.16s ease;
+      }
+
+      .action:active {
+        transform: translateY(2px) scale(0.98);
+      }
+
+      .action.secondary {
+        background: linear-gradient(180deg, #f8edff, #bca7ff);
+      }
+
+      .unity-log {
+        position: absolute;
+        left: 16px;
+        right: 16px;
+        top: 16px;
+        z-index: 18;
+        border-radius: 18px;
+        color: rgba(255, 255, 255, 0.88);
+        background: rgba(8, 4, 25, 0.52);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(16px);
+        overflow: hidden;
+      }
+
+      .unity-log summary {
+        cursor: pointer;
+        padding: 10px 12px;
+        font-size: 12px;
+        font-weight: 800;
+        list-style: none;
+      }
+
+      .unity-log summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .unity-log pre {
+        max-height: 150px;
+        overflow: auto;
+        padding: 0 12px 12px;
+        color: rgba(255, 255, 255, 0.72);
+        font-size: 10px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        user-select: text;
+      }
+
+      .confetti span {
+        position: absolute;
+        top: 12%;
+        width: 8px;
+        height: 18px;
+        border-radius: 4px;
+        opacity: 0;
+        z-index: 15;
+      }
+
+      .phase-celebrate .confetti span {
+        animation: confetti 1.8s ease-in-out infinite;
+      }
+
+      .confetti span:nth-child(1) {
+        left: 22%;
+        background: var(--gold);
+      }
+
+      .confetti span:nth-child(2) {
+        left: 38%;
+        background: var(--blue);
+        animation-delay: -0.4s;
+      }
+
+      .confetti span:nth-child(3) {
+        left: 58%;
+        background: var(--pink);
+        animation-delay: -0.8s;
+      }
+
+      .confetti span:nth-child(4) {
+        left: 75%;
+        background: white;
+        animation-delay: -1.2s;
+      }
+
+      .hidden {
+        display: none;
+      }
+
+      @keyframes breathe {
+        0%,
+        100% {
+          transform: translateX(-50%) translateY(0) scale(1);
+        }
+
+        50% {
+          transform: translateX(-50%) translateY(-2%) scale(1.02);
+        }
+      }
+
+      @keyframes celebrate {
+        0%,
+        100% {
+          transform: translateX(-50%) translateY(-2%) scale(0.96) rotate(-1deg);
+        }
+
+        50% {
+          transform: translateX(-50%) translateY(-8%) scale(1.02) rotate(2deg);
+        }
+      }
+
+      @keyframes twinkle {
+        0%,
+        100% {
+          opacity: 0.28;
+          transform: scale(0.72);
+        }
+
+        50% {
+          opacity: 1;
+          transform: scale(1.18);
+        }
+      }
+
+      @keyframes talk {
+        0%,
+        100% {
+          height: 8px;
+        }
+
+        50% {
+          height: 17px;
+          border-radius: 0 0 18px 18px;
+          background: #7b2847;
+        }
+      }
+
+      @keyframes headPat {
+        0%,
+        100% {
+          transform: translateX(-50%) translateY(0) rotate(0deg);
+        }
+
+        28% {
+          transform: translateX(-50%) translateY(7px) rotate(-3deg);
+        }
+
+        58% {
+          transform: translateX(-50%) translateY(-4px) rotate(3deg);
+        }
+      }
+
+      @keyframes blush {
+        0%,
+        100% {
+          opacity: 0;
+        }
+
+        20%,
+        78% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes speechPop {
+        from {
+          opacity: 0;
+          transform: translateY(8px) scale(0.92);
+        }
+
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      @keyframes heartFloat {
+        0% {
+          opacity: 0;
+          transform: translateY(12px) scale(0.7) rotate(45deg);
+        }
+
+        18% {
+          opacity: 1;
+        }
+
+        100% {
+          opacity: 0;
+          transform: translateY(-46px) scale(1.05) rotate(45deg);
+        }
+      }
+
+      @keyframes flameFlicker {
+        from {
+          border-radius: 54% 46% 42% 48%;
+          filter: drop-shadow(0 0 16px rgba(255, 141, 61, 0.95)) brightness(1);
+        }
+
+        to {
+          border-radius: 42% 58% 48% 42%;
+          filter: drop-shadow(0 0 20px rgba(255, 141, 61, 1)) brightness(1.18);
+        }
+      }
+
+      @keyframes flameLean {
+        0%,
+        100% {
+          margin-left: 0;
+        }
+
+        50% {
+          margin-left: 6px;
+        }
+      }
+
+      @keyframes smokeRise {
+        0% {
+          opacity: 0;
+          transform: translateX(-40%) translateY(10px) rotate(14deg) scale(0.6);
+        }
+
+        20% {
+          opacity: 0.72;
+        }
+
+        100% {
+          opacity: 0;
+          transform: translateX(-25%) translateY(-62px) rotate(28deg) scale(1.35);
+        }
+      }
+
+      @keyframes confetti {
+        0% {
+          opacity: 0;
+          transform: translateY(-16px) rotate(0deg);
+        }
+
+        18% {
+          opacity: 1;
+        }
+
+        100% {
+          opacity: 0;
+          transform: translateY(230px) rotate(260deg);
+        }
+      }
+
+      @media (max-height: 720px) {
+        .scene {
+          bottom: 17%;
+          transform: scale(0.9);
+        }
+
+        .speech {
+          left: 78px;
+          top: 20px;
+          max-width: 132px;
+          font-size: 12px;
+        }
+
+        .hearts {
+          left: 82px;
+          top: -8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section id="phone" class="phone phase-idle" aria-label="生日愿望吹蜡烛 Unity 演示">
+        <div class="stage-light left" aria-hidden="true"></div>
+        <div class="stage-light right" aria-hidden="true"></div>
+        <div class="stars" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+
+        <details class="unity-log">
+          <summary>Unity 指令日志</summary>
+          <pre id="unityLog">等待交互...</pre>
+        </details>
+
+        <section id="scene" class="scene" aria-label="互动舞台">
+          <div id="avatar" class="unity-avatar">
+            <div class="avatar-shadow"></div>
+            <div class="avatar-head">
+              <span class="hair"></span>
+              <span class="eye left"></span>
+              <span class="eye right"></span>
+              <span class="mouth"></span>
+              <span class="hat"></span>
+              <button id="headTouch" class="head-touch" type="button" aria-label="摸摸小人的头"></button>
+            </div>
+            <div class="hearts" aria-hidden="true">
+              <span></span>
+              <span></span>
+            </div>
+            <div id="speech" class="speech" aria-live="polite"></div>
+            <div class="avatar-body">
+              <span class="arm left"></span>
+              <span class="arm right"></span>
+              <span class="leg left"></span>
+              <span class="leg right"></span>
+            </div>
+            <div class="held-cake" aria-hidden="true">
+              <span class="held-cake-top"></span>
+              <span class="held-cake-base"></span>
+              <span class="held-candle"></span>
+            </div>
+          </div>
+
+          <div class="cake-closeup" aria-hidden="true">
+            <div class="plate"></div>
+            <div class="cake-base">
+              <span class="cream left"></span>
+              <span class="cream center"></span>
+              <span class="cream right"></span>
+              <span class="sprinkle one"></span>
+              <span class="sprinkle two"></span>
+              <span class="sprinkle three"></span>
+            </div>
+            <div class="candle">
+              <span class="stick"></span>
+              <span id="flame" class="flame"></span>
+              <span class="smoke"></span>
+            </div>
+          </div>
+        </section>
+
+        <div class="confetti" aria-hidden="true">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+
+        <section class="controls">
+          <button id="startBtn" class="action" type="button">开始</button>
+          <button id="simulateBtn" class="action hidden" type="button">点击模拟吹气</button>
+          <button id="resetBtn" class="action secondary hidden" type="button">再玩一次</button>
+        </section>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        const UNITY_GAME_OBJECT = "BirthdayAvatarController";
+        const UNITY_METHOD = "ApplyWebCommand";
+        const phases = [
+          "idle",
+          "intro",
+          "pickCake",
+          "cakeShot",
+          "candleCloseup",
+          "blowReady",
+          "candleOut",
+          "celebrate",
+        ];
+        const animation = {
+          idle: ["60855444484610", "自然站立，面带微笑看向玩家方向"],
+          intro: ["60861619218178", "对着镜头挥手微笑"],
+          pickCake: ["60861619216386", "身体微微前倾看向蛋糕方向"],
+          cakeShot: ["60855444483330", "转头看向蛋糕/大屏方向"],
+          candleCloseup: ["60855444483586", "前倾期待"],
+          blowReady: ["60861619217922", "站立深呼吸，肩膀轻轻上下起伏"],
+          candleOut: ["60855444484098", "身体后仰，眼睛睁大，面露惊喜"],
+          celebrate: ["60855444485378", "开心跳跃比耶"],
+          headTouch: ["60855444485634", "温柔点头挥手"],
+        };
+        const phaseCommand = {
+          idle: { animationId: animation.idle[0], animationName: animation.idle[1], loop: true },
+          intro: {
+            animationId: animation.intro[0],
+            animationName: animation.intro[1],
+            speech: "我要过生日了，帮我一起吹蜡烛吧。",
+          },
+          pickCake: { animationId: animation.pickCake[0], animationName: animation.pickCake[1] },
+          cakeShot: { animationId: animation.cakeShot[0], animationName: animation.cakeShot[1] },
+          candleCloseup: {
+            animationId: animation.candleCloseup[0],
+            animationName: animation.candleCloseup[1],
+          },
+          blowReady: {
+            animationId: animation.blowReady[0],
+            animationName: animation.blowReady[1],
+            loop: true,
+          },
+          candleOut: { animationId: animation.candleOut[0], animationName: animation.candleOut[1] },
+          celebrate: {
+            animationId: animation.celebrate[0],
+            animationName: animation.celebrate[1],
+            speech: "生日快乐，愿望成真！",
+            loop: true,
+          },
+        };
+        const headReactions = {
+          idle: "嘿嘿，准备好了吗？",
+          intro: "别摸啦，我要过生日了！",
+          pickCake: "小心蛋糕，我拿稳啦。",
+          cakeShot: "轻一点，蛋糕在镜头里呢。",
+          candleCloseup: "嘘，蜡烛要许愿啦。",
+          blowReady: "摸头可以，记得帮我吹蜡烛！",
+          candleOut: "谢谢你的摸摸，愿望送到啦。",
+          celebrate: "嘿嘿，生日快乐！",
+        };
+
+        const phone = document.getElementById("phone");
+        const scene = document.getElementById("scene");
+        const avatar = document.getElementById("avatar");
+        const speech = document.getElementById("speech");
+        const flame = document.getElementById("flame");
+        const startBtn = document.getElementById("startBtn");
+        const simulateBtn = document.getElementById("simulateBtn");
+        const resetBtn = document.getElementById("resetBtn");
+        const headTouch = document.getElementById("headTouch");
+        const unityLog = document.getElementById("unityLog");
+
+        let phase = "idle";
+        let blowProgress = 0;
+        let phaseTimers = [];
+        let celebrateTimer = 0;
+        let headTimer = 0;
+        let micRaf = 0;
+        let simulateRaf = 0;
+        let mediaStream = null;
+        let audioContext = null;
+        let highEnergyStartedAt = 0;
+        let hasCompletedBlow = false;
+        let unityLogs = [];
+
+        const buildCommand = (kind, commandPhase, params) => ({
+          version: 1,
+          kind,
+          phase: commandPhase,
+          cakeLayer: "web",
+          timestamp: Date.now(),
+          ...params,
+        });
+
+        const writeUnityLog = command => {
+          const line = `[${new Date(command.timestamp).toLocaleTimeString()}] ${command.kind} / ${command.phase} / ${command.animationId}`;
+          unityLogs = [line, ...unityLogs].slice(0, 8);
+          unityLog.textContent = unityLogs.join("\n");
+        };
+
+        const emitUnityCommand = command => {
+          const payload = JSON.stringify(command);
+          let sent = false;
+          try {
+            if (window.BirthdayUnityAvatar && typeof window.BirthdayUnityAvatar.dispatch === "function") {
+              window.BirthdayUnityAvatar.dispatch(command);
+              sent = true;
+            } else if (
+              window.BirthdayUnityAvatar &&
+              typeof window.BirthdayUnityAvatar.applyCommand === "function"
+            ) {
+              window.BirthdayUnityAvatar.applyCommand(payload);
+              sent = true;
+            } else {
+              const unityInstance = window.UnityInstance || window.unityInstance;
+              if (unityInstance && typeof unityInstance.SendMessage === "function") {
+                unityInstance.SendMessage(UNITY_GAME_OBJECT, UNITY_METHOD, payload);
+                sent = true;
+              }
+            }
+          } catch (error) {
+            console.warn("[birthday-unity-html] Unity command failed", error);
+          }
+
+          writeUnityLog(command);
+          console.info(sent ? "[birthday-unity-html] sent" : "[birthday-unity-html] local fallback", command);
+        };
+
+        const playUnityPhase = nextPhase => {
+          emitUnityCommand(buildCommand("phase", nextPhase, phaseCommand[nextPhase]));
+        };
+
+        const playUnityHeadTouch = text => {
+          emitUnityCommand(
+            buildCommand("head_touch", phase, {
+              animationId: animation.headTouch[0],
+              animationName: animation.headTouch[1],
+              speech: text,
+            }),
+          );
+        };
+
+        const playUnityBlowComplete = source => {
+          emitUnityCommand(
+            buildCommand("blow_complete", "candleOut", {
+              animationId: animation.candleOut[0],
+              animationName: animation.candleOut[1],
+              source,
+            }),
+          );
+        };
+
+        const speak = text => {
+          if (!("speechSynthesis" in window)) {
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = "zh-CN";
+          utterance.rate = 1;
+          utterance.pitch = 1.12;
+          window.speechSynthesis.speak(utterance);
+        };
+
+        const setSpeech = text => {
+          speech.textContent = text || "";
+          speech.classList.toggle("is-visible", Boolean(text));
+          phone.classList.toggle("has-reaction", Boolean(text));
+        };
+
+        const setPhase = nextPhase => {
+          phase = nextPhase;
+          phases.forEach(item => phone.classList.remove(`phase-${item}`));
+          phone.classList.add(`phase-${phase}`);
+          const isCakeFocused = ["cakeShot", "candleCloseup", "blowReady", "candleOut", "celebrate"].includes(phase);
+          scene.classList.toggle("is-cake-focused", isCakeFocused);
+          startBtn.classList.toggle("hidden", phase !== "idle");
+          simulateBtn.classList.toggle("hidden", phase !== "blowReady");
+          resetBtn.classList.toggle("hidden", phase !== "celebrate");
+
+          if (phase === "intro") {
+            setSpeech("我要过生日了！");
+          } else if (phase === "celebrate") {
+            setSpeech("生日快乐，愿望成真！");
+          } else {
+            setSpeech("");
+          }
+
+          playUnityPhase(phase);
+
+          if (phase === "blowReady") {
+            startMicDetection();
+          } else {
+            stopMicDetection();
+          }
+        };
+
+        const clearPhaseTimers = () => {
+          phaseTimers.forEach(timer => window.clearTimeout(timer));
+          phaseTimers = [];
+        };
+
+        const stopMicDetection = () => {
+          if (micRaf) {
+            window.cancelAnimationFrame(micRaf);
+            micRaf = 0;
+          }
+          if (simulateRaf) {
+            window.cancelAnimationFrame(simulateRaf);
+            simulateRaf = 0;
+          }
+          if (mediaStream) {
+            mediaStream.getTracks().forEach(track => track.stop());
+            mediaStream = null;
+          }
+          if (audioContext) {
+            audioContext.close().catch(() => undefined);
+            audioContext = null;
+          }
+          highEnergyStartedAt = 0;
+        };
+
+        const updateFlame = () => {
+          const scale = Math.max(0.2, 1 - blowProgress * 0.72);
+          const hidden = phase === "candleOut" || phase === "celebrate";
+          flame.style.opacity = hidden ? "0" : "1";
+          flame.style.transform = `translateX(-50%) scale(${scale}) rotate(${blowProgress * 18}deg)`;
+        };
+
+        const completeBlow = source => {
+          if (hasCompletedBlow) {
+            return;
+          }
+          hasCompletedBlow = true;
+          stopMicDetection();
+          blowProgress = 1;
+          updateFlame();
+          setPhase("candleOut");
+          playUnityBlowComplete(source);
+          window.clearTimeout(celebrateTimer);
+          celebrateTimer = window.setTimeout(() => {
+            setPhase("celebrate");
+            speak("生日快乐，愿望成真！");
+          }, 1200);
+        };
+
+        const startMicDetection = async () => {
+          if (!navigator.mediaDevices || !window.AudioContext && !window.webkitAudioContext) {
+            return;
+          }
+          try {
+            const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+            const stream = await navigator.mediaDevices.getUserMedia({
+              audio: { autoGainControl: false, echoCancellation: false, noiseSuppression: false },
+            });
+            const context = new AudioContextCtor();
+            const analyser = context.createAnalyser();
+            const source = context.createMediaStreamSource(stream);
+            analyser.fftSize = 1024;
+            analyser.smoothingTimeConstant = 0.62;
+            const samples = new Uint8Array(analyser.fftSize);
+            source.connect(analyser);
+            mediaStream = stream;
+            audioContext = context;
+            await context.resume();
+
+            const tick = () => {
+              analyser.getByteTimeDomainData(samples);
+              let sum = 0;
+              for (let index = 0; index < samples.length; index += 1) {
+                const sample = (samples[index] - 128) / 128;
+                sum += sample * sample;
+              }
+              const rms = Math.sqrt(sum / samples.length);
+              const normalized = Math.max(0, Math.min(1, (rms - 0.045) / 0.16));
+              blowProgress = Math.max(normalized, blowProgress * 0.92);
+              updateFlame();
+
+              if (normalized > 0.52) {
+                highEnergyStartedAt = highEnergyStartedAt || performance.now();
+                if (performance.now() - highEnergyStartedAt > 520) {
+                  completeBlow("microphone");
+                  return;
+                }
+              } else {
+                highEnergyStartedAt = 0;
+              }
+
+              micRaf = window.requestAnimationFrame(tick);
+            };
+
+            micRaf = window.requestAnimationFrame(tick);
+          } catch (error) {
+            console.warn("[birthday-unity-html] microphone unavailable", error);
+            stopMicDetection();
+          }
+        };
+
+        const startGame = () => {
+          clearPhaseTimers();
+          stopMicDetection();
+          window.clearTimeout(headTimer);
+          window.clearTimeout(celebrateTimer);
+          window.speechSynthesis?.cancel();
+          hasCompletedBlow = false;
+          blowProgress = 0;
+          updateFlame();
+          avatar.classList.remove("is-head-reacting");
+          setPhase("intro");
+          speak("我要过生日了，帮我一起吹蜡烛吧。");
+
+          const timeline = [
+            ["pickCake", 3000],
+            ["cakeShot", 5000],
+            ["candleCloseup", 6600],
+            ["blowReady", 8200],
+          ];
+          phaseTimers = timeline.map(([nextPhase, delay]) => window.setTimeout(() => setPhase(nextPhase), delay));
+        };
+
+        const resetGame = () => {
+          clearPhaseTimers();
+          stopMicDetection();
+          window.clearTimeout(headTimer);
+          window.clearTimeout(celebrateTimer);
+          window.speechSynthesis?.cancel();
+          hasCompletedBlow = false;
+          blowProgress = 0;
+          updateFlame();
+          avatar.classList.remove("is-head-reacting");
+          emitUnityCommand(buildCommand("reset", "idle", phaseCommand.idle));
+          setPhase("idle");
+        };
+
+        const simulateBlow = () => {
+          if (phase !== "blowReady" || hasCompletedBlow) {
+            return;
+          }
+          if (simulateRaf) {
+            window.cancelAnimationFrame(simulateRaf);
+          }
+          const startedAt = performance.now();
+          const tick = () => {
+            const progress = Math.min(1, (performance.now() - startedAt) / 720);
+            blowProgress = Math.max(blowProgress, progress);
+            updateFlame();
+            if (progress >= 1) {
+              completeBlow("simulate");
+              return;
+            }
+            simulateRaf = window.requestAnimationFrame(tick);
+          };
+          simulateRaf = window.requestAnimationFrame(tick);
+        };
+
+        const touchHead = () => {
+          const reaction = headReactions[phase] || "嘿嘿。";
+          window.clearTimeout(headTimer);
+          avatar.classList.remove("is-head-reacting");
+          void avatar.offsetWidth;
+          avatar.classList.add("is-head-reacting");
+          setSpeech(reaction);
+          playUnityHeadTouch(reaction);
+          headTimer = window.setTimeout(() => {
+            avatar.classList.remove("is-head-reacting");
+            if (phase === "intro") {
+              setSpeech("我要过生日了！");
+            } else if (phase === "celebrate") {
+              setSpeech("生日快乐，愿望成真！");
+            } else {
+              setSpeech("");
+            }
+          }, 1800);
+        };
+
+        startBtn.addEventListener("click", startGame);
+        simulateBtn.addEventListener("click", simulateBlow);
+        resetBtn.addEventListener("click", resetGame);
+        headTouch.addEventListener("click", touchHead);
+        updateFlame();
+        emitUnityCommand(buildCommand("reset", "idle", phaseCommand.idle));
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "lib": ["DOM", "DOM.Iterable", "ES2018"],
+    "paths": {
+      "src/*": ["./src/*"],
+      "@common/*": ["./src/common/*"]
+    },
+    "esModuleInterop": true,
+    "jsx": "preserve",
+    "types": ["@piajs/kit/client"],
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}

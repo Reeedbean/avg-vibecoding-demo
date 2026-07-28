@@ -1,0 +1,13 @@
+allowBuilds:
+  '@biomejs/biome': true
+  '@bridge/bytedance': true
+  '@byted/apm-addon': true
+  '@byted/diat-linux-perf': true
+  '@swc/core': true
+  core-js: true
+  core-js-pure: true
+  crc64-ecma182.js: true
+  esbuild: true
+  protobufjs: true
+  segfault-handler: true
+  tos-crc64-js: true
